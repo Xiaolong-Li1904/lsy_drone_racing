@@ -6,7 +6,7 @@ read it first; this file is background for you.
 
 ## What this repo is
 
-- Official `learnsyslab/lsy_drone_racing` at commit 769cc13, byte-identical except:
+- Official `learnsyslab/lsy_drone_racing` main (769cc13 + aaf24df, checked 2026-12-09 = official main), byte-identical except:
   - `config/level2.toml`: `controller.file = "level2_rl_kappa_controller.py"`, `env.control_mode = "attitude"`,
     `[[deploy.drones]] id = 2, channel = 80, drone = "cf21B_500"` (the drone is **cf2**).
   - Added: `lsy_drone_racing/control/level2_rl_controller.py`, `level2_rl_kappa_controller.py`,
