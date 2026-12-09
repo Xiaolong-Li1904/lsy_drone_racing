@@ -60,6 +60,11 @@ confirmation, takes off directly) → ends when all 5 gate passages are done (`g
 then return-to-start and stop. Ctrl+C = immediate emergency stop (no return). `Track time` = first command
 to last gate.
 
+**Never start a flight yourself.** Do not run `./fly.sh` (except `./fly.sh upload`), `scripts/deploy.py`, or anything
+that connects to / arms the drone, and do not use `FLY_DEPLOY_CMD` to get around it. Only the user starts a flight
+by typing `./fly.sh` in terminal 3 and pressing Enter at its confirmation prompt (added 2026-12-09: the prompt reads
+from /dev/tty; without a terminal fly.sh refuses with "REFUSED"; `FLY_DEPLOY_CMD` test runs skip the prompt).
+
 ## Flight logs and delay
 
 - The controller records every step and saves `flight_logs/<stamp>_<policy>_k<kappa>.npz` at the end / on

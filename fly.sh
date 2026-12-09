@@ -95,15 +95,27 @@ bag_stop() {
 if [ "${FLY_DEPLOY_CMD:-}" = "true" ]; then
     echo "[fly] upload only (no flight)"
 else
-    STAMP=$(date +%Y%m%d_%H%M%S)
     POLICY=${ADR_RL_POLICY:-l3_kd1_tilt1.15.npz}
     POLICY=$(basename "$POLICY")
     KAPPA=$(cat "${ADR_KAPPA_FILE:-/nonexistent}" 2>/dev/null || echo "${ADR_KAPPA:-0}")
     KAPPA=$(echo $KAPPA)   # strip whitespace / newline
     ESTIMATOR=${FLY_ESTIMATOR:-ukf}
+    echo "[fly] policy=$POLICY  kappa=$KAPPA  estimator=$ESTIMATOR"
+    # A person must confirm every real take-off at a real terminal. Programs without a terminal (e.g. an AI
+    # assistant's shell) cannot start a flight. Only test runs with FLY_DEPLOY_CMD skip this.
+    if [ -z "${FLY_DEPLOY_CMD:-}" ]; then
+        if ! { exec 3</dev/tty; } 2>/dev/null; then
+            echo "[fly] REFUSED: no terminal. Take-off must be started by a person typing ./fly.sh in a terminal."
+            exit 1
+        fi
+        printf '[fly] >>> 起飞 = 回车 Enter ;  取消 = 输入 n 再回车  (drone takes off right after Enter) <<< '
+        read -r answer <&3 || answer=n
+        exec 3<&-
+        if [ -n "$answer" ]; then echo "[fly] cancelled, no flight"; exit 0; fi
+    fi
+    STAMP=$(date +%Y%m%d_%H%M%S)
     CONSOLE=flight_logs/${STAMP}_console.txt
     before=$(printf '%s\n' flight_logs/*.npz | sort)
-    echo "[fly] policy=$POLICY  kappa=$KAPPA  estimator=$ESTIMATOR"
     bag_start
     trap 'echo "[fly] Ctrl+C -> saving log"' INT   # a handler (not ignore), so deploy.py still gets Ctrl+C
     # Terminal output is shown as usual and also saved (tee -i ignores Ctrl+C, so the end is still captured).
