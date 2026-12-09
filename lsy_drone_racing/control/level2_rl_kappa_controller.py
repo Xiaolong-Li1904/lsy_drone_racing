@@ -115,6 +115,15 @@ class Level2RLKappaController(Level2RLController):
 
     def step_callback(self, action, obs, reward, terminated, truncated, info):
         if terminated or truncated:
+            if self._log is not None:  # how the episode ended (no entry = stopped by Ctrl+C / deploy)
+                try:
+                    self._log_meta["end"] = "terminated" if terminated else "truncated"
+                    self._log_meta["end_unix_time"] = time.time()
+                    n = int(np.asarray(obs["n_gates_passed"]).reshape(-1)[0])
+                    self._log_meta["end_n_gates_passed"] = n  # same test as deploy.py's "Track time"
+                    self._log_meta["finished_track"] = n == np.asarray(obs["gate_sequence"]).shape[-1]
+                except Exception:  # logging must never break the flight
+                    pass
             self._log_save()
         return super().step_callback(action, obs, reward, terminated, truncated, info)
 

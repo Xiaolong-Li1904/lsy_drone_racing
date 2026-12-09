@@ -11,14 +11,14 @@ read it first; this file is background for you.
     `[[deploy.drones]] id = 2, channel = 80, drone = "cf21B_500"` (the drone is **cf2**).
   - Added: `lsy_drone_racing/control/level2_rl_controller.py`, `level2_rl_kappa_controller.py`,
     `lsy_drone_racing/rl/{__init__,actions,features,policy_np}.py`, `artifacts/race_init/*.npz + README.txt`,
-    `fly.sh`, `scripts/analyze_flight_log.py`, `kappa.txt`, `LAB_DEPLOY.md`, this file.
+    `fly.sh`, `note.sh`, `bag.sh`, `scripts/analyze_flight_log.py`, `kappa.txt`, `LAB_DEPLOY.md`, `TODAY.md`, this file.
 - Do **not** modify other official files, and never the estimator (`drone-estimators` package in `.pixi/`).
   Choosing `--estimator_type` / `--drone_name` on the command line is allowed (official docs).
 - **Deployment uses the UKF estimator**: `pixi run -e deploy estimator --drone_name cf2 --estimator_type ukf`
   (the default `diff` must not be used). Always give this exact command.
 - Branches: `adr_project` repo branch `real-flight` (code) and the fork `Xiaolong-Li1904/lsy_drone_racing`
   `main` hold the same code. Flight logs go to `adr_project` branch `flight-logs` only.
-- Files must stay LF (`.sh` break on Linux with CRLF); `tools/*.sh` and `fly.sh` are mode 755.
+- Files must stay LF (`.sh` break on Linux with CRLF); `tools/*.sh`, `fly.sh`, `note.sh`, `bag.sh` are mode 755.
 
 ## Controller and policies
 
@@ -61,21 +61,32 @@ to last gate.
 
 - The controller records every step and saves `flight_logs/<stamp>_<policy>_k<kappa>.npz` at the end / on
   Ctrl+C (atexit). Keys: t, wall, x (policy input), raw, u, action, obs_* (all observation keys), meta (json).
-- `fly.sh` runs deploy, then commits new logs to local branch `flight-logs` with a separate index (code branch
-  untouched) and pushes in the background to adr_project. `FLY_DEPLOY_CMD=true ./fly.sh` = upload only.
+  meta also gets `end` (terminated/truncated; absent = Ctrl+C), `end_n_gates_passed`, `finished_track` (2026-12-09).
+- `fly.sh` runs deploy (output shown and tee'd to `flight_logs/<stamp>_console.txt`, PYTHONUNBUFFERED, `tee -i` so
+  Ctrl+C still reaches deploy and the end is captured), appends a row to `flight_logs/flights.csv`
+  (fly_start, policy, kappa, estimator [FLY_ESTIMATOR, default ukf], exit_code, result = Track time / Task not
+  completed, npz, console), then commits everything in `flight_logs/` to local branch `flight-logs` with a separate
+  index (code branch untouched) and pushes in the background to adr_project. `./fly.sh upload` = upload only.
+  Tested 2026-12-09 in a temp clone (sim run, fake Track time, Ctrl+C mid-flight, upload to a local bare remote).
+- `note.sh <text>` appends a timestamped line to `flight_logs/notes.txt` (battery, what happened); uploaded with
+  the next `./fly.sh`. Ask the user for a note after each flight and offer the short command.
+- `bag.sh` (terminal 4, whole session): `ros2 bag record -a -o bags/<stamp>` in the deploy env; `bags/` is in
+  `.git/info/exclude`, never uploaded (copy by USB). Warns below 2 GB free. Not testable on Windows — if it fails
+  on the lab PC, check `ros2 topic list` (Zenoh RMW from the pixi activation) and report; it does not affect flying.
 - `scripts/analyze_flight_log.py`: fits measured roll/pitch to commanded roll/pitch shifted by d steps;
   `equiv_delay_steps = raw lag - 1.33` (sim baseline). Sim check: added delay 0/1/2 → 0.00/1.02/1.90.
   ~0.4-0.8 → l2_kp1; ~1 → l2_delay1; ~0 or ≥1.5 → l2_robust. Estimator is ukf (required); it affects the delay estimate.
 
 ## Status
 
-- 2026-12-09: real test session. Added `l3_kd1` / `l3_kg6bbb`; plan as above. Still no `flight-logs` branch on
+- 2026-12-09: real test session. Added `l3_kd1` / `l3_kg6bbb`; plan as above. Added console/flights.csv/notes
+  logging to `fly.sh`, `note.sh`, `bag.sh` (rosbag), end-of-episode info in the controller meta. Still no `flight-logs` branch on
   GitHub, i.e. no real-flight log has been uploaded yet — check `flight_logs/` and upload.
 
 ### 2026-11-25
 
 - First lab session: 2 flights were made with the official `python scripts/deploy.py` command; no logs reached
   GitHub (unknown whether they were flown from `~/adr_project`). If `~/adr_project/flight_logs/` has files on
-  the lab PC, upload them with `FLY_DEPLOY_CMD=true ./fly.sh`.
+  the lab PC, upload them with `./fly.sh upload`.
 - The training session reports a measured real equivalent delay of ~0.6 step (2026-11-25); kP1 was trained for it.
   Confirm with our own logs (`scripts/analyze_flight_log.py`).

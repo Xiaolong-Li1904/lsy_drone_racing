@@ -59,6 +59,17 @@ echo 0 > kappa.txt
   两者二选一，**不要写在一起**。用官方命令也能飞，记录只存本地（事后补传见第 5 节）。
 - 注意是 `./fly.sh`（点、斜杠），不是 `.fly.sh`。
 
+```bash
+# 终端4: 录 rosbag（整场一直开着；终端1、2 起来之后、第一圈之前开）
+cd ~/adr_project
+./bag.sh
+```
+
+- 录全部 ROS 话题（Vicon 原始数据、估计器输出、发给飞机的指令、tf…），补 `.npz` 里没有的部分（估计器本身的延迟/噪声）。
+- 独立进程，**不影响控制**。最后一圈飞完在终端4按 Ctrl+C = 只停止录制，和飞机无关。
+- 存在 `bags/<日期>_<时间>/`，**只在本地、不上传 git**（太大）。飞完用 U 盘拷走。开始时会打印剩余硬盘空间，< 2 GB 会警告。
+- 只看有哪些话题：`./bag.sh --topics`
+
 ## 2. 按下回车后会发生什么（和官方完全一样）
 
 1. 检查门/柱子位置（摆偏太多 → 报错退出，不起飞）
@@ -157,12 +168,18 @@ l2 系列的选择（延迟见第 5 节 `equiv_delay_steps`）：约 0.4–0.8 �
 
 - 每次飞行自动记录全部数据（每步：时间、位置/速度/姿态/角速度、门和柱子、网络输入/输出、发出的指令），
   飞完或 Ctrl+C 时存到 `flight_logs/<日期>_<时间>_<网络>_k<kappa>.npz`（约 80 KB）。不影响控制（每步 +0.05 ms）。
-  用官方命令飞也会记录。`export ADR_LOG_DIR=` 置空可关闭。
-- `./fly.sh` 飞完把新记录提交到本地 `flight-logs` 分支，并在后台推到
+  用官方命令飞也会记录。`export ADR_LOG_DIR=` 置空可关闭（**不要关**）。
+  记录里的 meta 还会写结束方式：`end`（terminated / truncated；没有 = Ctrl+C）、`end_n_gates_passed`、`finished_track`。
+- `./fly.sh` 每圈另外自动保存：
+  - `flight_logs/<日期>_<时间>_console.txt`：这一圈终端的全部输出（含 `Track time` / `Task not completed` / 警告）
+  - `flight_logs/flights.csv`：每圈一行（时间、网络、kappa、估计器、退出码、结果、对应文件）。估计器列默认写 `ukf`。
+- 手动备注（电池、发生了什么）：`./note.sh 电池红闪 擦到2号门` → 追加到 `flight_logs/notes.txt`；`./note.sh` 查看全部。
+- `./fly.sh` 飞完把 `flight_logs/` 里的全部文件提交到本地 `flight-logs` 分支，并在后台推到
   **adr_project 的 `flight-logs` 分支**（固定这个仓库，不管从哪 clone 的；代码分支不受影响）。
-- 上传失败（没网、token 不对）不影响飞行，下次 `./fly.sh` 一起补传。状态：`cat .git/flight-logs-push.log`。
-- 只上传不起飞（例如用官方命令飞过的）：`FLY_DEPLOY_CMD=true ./fly.sh`（在 `pixi shell -e deploy` 里）
+- 上传失败（没网、token 不对）不影响飞行，下次 `./fly.sh` 一起补传。状态：`cat .git/flight-logs-push.log`（最后一行 `ok 时间` = 成功）。
+- 只上传不起飞（备注之后、或用官方命令飞过的）：`./fly.sh upload`
 - 手动补传：`git push https://github.com/Xiaolong-Li1904/adr_project.git flight-logs`
+- rosbag 见第 1 节终端4（`./bag.sh`），只存本地。
 
 看结果 / 估计真机延迟：
 

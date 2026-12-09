@@ -7,17 +7,21 @@
 - 目录：`~/adr_project`，分支 `real-flight`。
 - `git pull`。如果因为本地改动拉不下来（通常是 `kappa.txt` 或 `config/level2.toml`），先 `git stash` 再 `git pull`。
   **不要** `git reset --hard`，**不要**删除或改动 `flight_logs/`（里面是真机飞行记录）。
-- 确认：`git log --oneline -1` 是 `418680e` 或更新；`artifacts/race_init/` 里有
-  `l3_kd1_tilt1.15.npz` 和 `l3_kg6bbb_tilt1.15.npz`。
+- 确认：`artifacts/race_init/` 里有 `l3_kd1_tilt1.15.npz` 和 `l3_kg6bbb_tilt1.15.npz`，
+  根目录有 `fly.sh`、`note.sh`、`bag.sh`（`ls -l *.sh` 应该是可执行的 `-rwxr-xr-x`）。
 - 如果 `~/adr_project` 不存在：
   `cd ~ && git clone -b real-flight --single-branch https://github.com/Xiaolong-Li1904/adr_project.git`
 - 然后完整阅读 `CLAUDE.md` 和 `LAB_DEPLOY.md`。
 
 ## 2. 检查旧飞行记录（你来做）
 
-- `ls ~/adr_project/flight_logs/`：有文件 → 在 deploy 环境里 `FLY_DEPLOY_CMD=true ./fly.sh` 补传。
+- `ls ~/adr_project/flight_logs/`：有文件 → `./fly.sh upload` 补传（只上传，不起飞）。
 - GitHub 上目前还没有 `flight-logs` 分支 = 之前一条记录都没上传过。
-- 第一次上传会问 GitHub 账号：用户名 `Xiaolong-Li1904`，密码 = GitHub token（用户自己输入，你不要保存或打印 token）。
+- **起飞前先把上传账号弄好**：`ls ~/.git-credentials` 不存在 → 上传在后台进行，问密码时会卡住或混进飞行输出。
+  所以第一圈之前：`./note.sh 开始测试` → `./fly.sh upload` → 再在前台手动推一次
+  `git push https://github.com/Xiaolong-Li1904/adr_project.git flight-logs`，
+  按提示输入用户名 `Xiaolong-Li1904`、密码 = GitHub token（用户自己输入，你不要保存或打印 token）。
+  之后 `cat .git/flight-logs-push.log` 最后一行 `ok ...` = 上传正常。
 
 ## 3. 今天的规定
 
@@ -26,6 +30,14 @@
 - 每一圈都用 `./fly.sh` 起飞（自动记录 + 上传），不要用裸的 `python scripts/deploy.py`。
 - 不要设置 `ADR_LOG_DIR`（置空会关闭记录）。
 - 不要改官方文件；`--loop` 模式不在本仓库，不要加。
+
+## 3b. 记录（全部自动，除了备注）
+
+- 终端4 整场录 rosbag：`cd ~/adr_project` → `./bag.sh`（终端1、2 起来之后、第一圈之前开；最后一圈后 Ctrl+C 停止录制，
+  不影响飞机）。`bags/` 只存本地、不上传，提醒用户最后用 U 盘拷走。`./bag.sh` 如果报错，不影响飞行，把错误告诉用户即可。
+- `./fly.sh` 每圈自动保存：`.npz`（每步数据）、`<时间>_console.txt`（终端输出）、`flights.csv`（每圈一行汇总），并上传。
+- **每圈飞完问用户一句**：电池怎样、发生了什么，然后给他一条短命令，例如 `./note.sh 电池红闪 正常完成`。
+  备注会跟下一圈一起上传；最后一圈之后用 `./fly.sh upload` 再传一次。
 
 ## 4. 飞行顺序（命令见 LAB_DEPLOY.md 第 4 节）
 
