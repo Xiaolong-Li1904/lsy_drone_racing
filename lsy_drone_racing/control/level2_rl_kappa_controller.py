@@ -29,7 +29,7 @@ from lsy_drone_racing.rl.features import policy_input
 
 
 class Level2RLKappaController(Level2RLController):
-    # Used when ADR_RL_POLICY is not set: the generalist policy (no kappa, tilt 1.0) as a safe fallback.
+    # Used when ADR_RL_POLICY is not set (or empty): l3_kd1 = KD1_level3_kappa_policy_3000 (since 2026-12-09).
     default_policy = Path(__file__).parents[2] / "artifacts/race_init/l3_kd1_tilt1.15.npz"
     def __init__(self, obs, info, config):
         super().__init__(obs, info, config)
@@ -43,7 +43,7 @@ class Level2RLKappaController(Level2RLController):
         log_dir = os.environ.get("ADR_LOG_DIR", str(Path(__file__).parents[2] / "flight_logs"))
         if not log_dir:
             return
-        policy = Path(os.environ.get("ADR_RL_POLICY", self.default_policy))
+        policy = Path(os.environ.get("ADR_RL_POLICY") or self.default_policy)
         now = time.time()
         stamp = time.strftime("%Y%m%d_%H%M%S", time.localtime(now)) + f"_{int(now * 1000) % 1000:03d}"
         self._log_path = Path(log_dir) / f"{stamp}_{policy.stem}_k{self._kappa:.2f}.npz"

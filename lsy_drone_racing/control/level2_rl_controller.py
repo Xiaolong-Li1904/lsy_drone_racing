@@ -26,7 +26,7 @@ class Level2RLController(Controller):
 
     def __init__(self, obs, info, config):
         super().__init__(obs, info, config)
-        self._policy = NumpyPolicy(os.environ.get("ADR_RL_POLICY", self.default_policy))
+        self._policy = NumpyPolicy(os.environ.get("ADR_RL_POLICY") or self.default_policy)
         space = build_action_space("attitude", config.sim.drone, config.sim.dynamics)
         self._thrust_min = float(space.low[3])
         self._thrust_max = float(space.high[3]) * self._policy.thrust_frac
