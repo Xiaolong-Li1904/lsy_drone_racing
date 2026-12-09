@@ -61,9 +61,8 @@ then return-to-start and stop. Ctrl+C = immediate emergency stop (no return). `T
 to last gate.
 
 **Never start a flight yourself.** Do not run `./fly.sh` (except `./fly.sh upload`), `scripts/deploy.py`, or anything
-that connects to / arms the drone, and do not use `FLY_DEPLOY_CMD` to get around it. Only the user starts a flight
-by typing `./fly.sh` in terminal 3 and pressing Enter at its confirmation prompt (added 2026-12-09: the prompt reads
-from /dev/tty; without a terminal fly.sh refuses with "REFUSED"; `FLY_DEPLOY_CMD` test runs skip the prompt).
+that connects to / arms the drone, and do not use `FLY_DEPLOY_CMD` to get around it. The user types every flight command by
+hand in terminal 3 (`./fly.sh` takes off on Enter, no confirmation prompt — the user chose this on 2026-12-09).
 
 ## Flight logs and delay
 

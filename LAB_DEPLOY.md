@@ -58,7 +58,7 @@ export ADR_RL_POLICY=artifacts/race_init/l3_kd1_tilt1.15.npz
 export ADR_KAPPA_FILE=$PWD/kappa.txt
 echo 0 > kappa.txt
 
-./fly.sh                     # 每一圈只输入这一行，看确认提示后按回车起飞
+./fly.sh                     # 每一圈只输入这一行（回车即起飞）
 ```
 
 - `pixi shell -e deploy` = 让这个终端进入 deploy 环境（提示符前出现 `(lsy_drone_racing:deploy)`）。
@@ -67,8 +67,8 @@ echo 0 > kappa.txt
   两者二选一，**不要写在一起**。用官方命令也能飞，但只有 `.npz` 记录（存本地，事后 `./fly.sh upload` 补传），
   没有终端输出、`flights.csv` 和 rosbag —— **今天每圈都用 `./fly.sh`**。
 - 注意是 `./fly.sh`（点、斜杠），不是 `.fly.sh`。
-- **起飞前确认**：`./fly.sh` 先显示 `[fly] policy=... kappa=...`，再问 `起飞 = 回车 Enter ; 取消 = 输入 n 再回车`。
-  看清网络和 kappa 再按回车，**回车后马上起飞**。只有人在终端里才能起飞：没有终端的程序（比如 AI 助手）运行会被拒绝（REFUSED）。
+- **`./fly.sh` 回车就起飞，没有确认**：输入前先 `echo $ADR_RL_POLICY; cat kappa.txt` 看清网络和 kappa。
+  飞行指令只由人手动输入，AI 助手不运行 `./fly.sh`。
 
 - **rosbag 每圈自动录、自动上传**（`./fly.sh` 里，不用另开终端）：起飞前 1.5 秒开始录全部 ROS 话题
   （Vicon 原始数据、估计器输出、发给飞机的指令、tf…），deploy 结束后停止，存到 `flight_logs/bags/<日期>_<时间>/`，
@@ -79,7 +79,7 @@ echo 0 > kappa.txt
   - 关掉：`export FLY_BAG=0`。
 - 可选备份（一般不需要）：终端4 `./bag.sh` 整场录一个大 bag，存 `bags/`，只在本地、不上传；`./bag.sh --topics` 列出话题。
 
-## 2. 确认提示按下回车后会发生什么（和官方完全一样）
+## 2. 按下回车后会发生什么（和官方完全一样）
 
 1. 检查门/柱子位置（摆偏太多 → 报错退出，不起飞）
 2. 检查飞机是否在起点附近（不在 → 报错退出，不起飞）
