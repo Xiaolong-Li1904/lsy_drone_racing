@@ -14,6 +14,8 @@ read it first; this file is background for you.
     `fly.sh`, `scripts/analyze_flight_log.py`, `kappa.txt`, `LAB_DEPLOY.md`, this file.
 - Do **not** modify other official files, and never the estimator (`drone-estimators` package in `.pixi/`).
   Choosing `--estimator_type` / `--drone_name` on the command line is allowed (official docs).
+- **Deployment uses the UKF estimator**: `pixi run -e deploy estimator --drone_name cf2 --estimator_type ukf`
+  (the default `diff` must not be used). Always give this exact command.
 - Branches: `adr_project` repo branch `real-flight` (code) and the fork `Xiaolong-Li1904/lsy_drone_racing`
   `main` hold the same code. Flight logs go to `adr_project` branch `flight-logs` only.
 - Files must stay LF (`.sh` break on Linux with CRLF); `tools/*.sh` and `fly.sh` are mode 755.
@@ -25,7 +27,15 @@ read it first; this file is background for you.
 - Policy: env `ADR_RL_POLICY` (path) overrides `default_policy` = `artifacts/race_init/general_tilt1.0.npz`.
 - kappa (0 safest .. 1 fastest): `ADR_KAPPA_FILE` (re-read each run) > `ADR_KAPPA` > 0. For kappa policies the
   roll/pitch limit widens from 1.0 rad to `kappa_tilt_hi` with kappa (as in training).
-- Policies (level2 track, seeds 1–100, training-side numbers):
+- Policies added 2026-12-09 (from the training session; level2 track, random delay 0.45–0.75 step, mean time):
+  - `l3_kd1_tilt1.15` (= KD1_level3_kappa_policy_3000, md5 73aa9f1e…): **most recommended**. Level-3 generalist
+    kappa policy (random tracks). `kappa_k0 = 0.5`: tilt 1.0 rad for kappa ≤ 0.5, widening to 1.15 above.
+    level2: k0 97 %/5.40 s, k0.5 96 %/5.23 s. L3 3000 tracks 98.9 %/5.75 s (f10 98.6 %/5.87); delay 1.5 97.6 % (f10 95.8 %).
+    Not related to the older `l2_delay1` (kD1_level2), despite the similar name.
+  - `l3_kg6bbb_tilt1.15` (= KG6bbb_level3_kappa_policy_3000, md5 a3492ab3…): backup, most reliable on L2-style tracks;
+    same kappa/tilt rule.
+  - f10 baseline on the same test: 97 %/5.62 s.
+- Older policies (level2 track, seeds 1–100, training-side numbers):
   - `l2_robust_tilt1.15` (= kFclr_4500): delay 0–2 trained. k1: ideal 97 %/3.94 s, d1 98 %/4.07, d2 90 %/4.29.
   - `l2_delay1_tilt1.15` (= kD1_6000): delay fixed 1 step. d1: k0 100 %/4.11 .. k1 99 %/3.88. At delay 0
     k1 only 62 % (it anticipates the delay) — do not judge it at delay 0. Delay 2 not evaluated.
@@ -34,7 +44,11 @@ read it first; this file is background for you.
     if thrust is far off. Sim check needs a fractional-delay wrapper ((1-f) u[t-k] + f u[t-k-1]).
   - `general_tilt1.0` (= f10_1500): generalist, no kappa, ~5.5 s.
   - `l2_risky_tilt1.4` (= kDdrk_3000): tilt up to 1.4 rad > ~1.15 rad hover limit; may lose altitude.
-- Recommended plan: l2_robust k0 ×1–2 → l2_kp1 k0 → raise kappa 0.3/0.5/0.7/1.0 on the better one.
+- Recommended plan (2026-12-09, LAB_DEPLOY §4 has the commands): general (f10) baseline → l3_kd1 k0 → l3_kd1 k0.5
+  if stable → l3_kg6bbb k0 (backup) → l2_robust k0→1 if time allows.
+- The training PC's local repo also has a `--loop` / `--max_laps` mode (edits official `deploy.py` and
+  `real_race_env.py`; gate sequence 0,1,2,3,1, then loops 1→2→3). It is **not** in this repo — do not add it
+  without the user's decision (it breaks the "official files unchanged" rule).
 
 ## Flight flow (official, unchanged)
 
@@ -51,9 +65,14 @@ to last gate.
   untouched) and pushes in the background to adr_project. `FLY_DEPLOY_CMD=true ./fly.sh` = upload only.
 - `scripts/analyze_flight_log.py`: fits measured roll/pitch to commanded roll/pitch shifted by d steps;
   `equiv_delay_steps = raw lag - 1.33` (sim baseline). Sim check: added delay 0/1/2 → 0.00/1.02/1.90.
-  ~0.4-0.8 → l2_kp1; ~1 → l2_delay1; ~0 or ≥1.5 → l2_robust. The estimator type (`diff` default, `ukf` planned) affects it.
+  ~0.4-0.8 → l2_kp1; ~1 → l2_delay1; ~0 or ≥1.5 → l2_robust. Estimator is ukf (required); it affects the delay estimate.
 
-## Status (2026-11-25)
+## Status
+
+- 2026-12-09: real test session. Added `l3_kd1` / `l3_kg6bbb`; plan as above. Still no `flight-logs` branch on
+  GitHub, i.e. no real-flight log has been uploaded yet — check `flight_logs/` and upload.
+
+### 2026-11-25
 
 - First lab session: 2 flights were made with the official `python scripts/deploy.py` command; no logs reached
   GitHub (unknown whether they were flown from `~/adr_project`). If `~/adr_project/flight_logs/` has files on
