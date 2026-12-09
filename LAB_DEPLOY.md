@@ -1,5 +1,8 @@
 # 实验室实飞手册（kappa 网络）
 
+> 代码在两个地方，内容相同：fork `Xiaolong-Li1904/lsy_drone_racing`（`main`，实验室常用，目录 `~/lsy_drone_racing`）
+> 和 `adr_project`（`real-flight`）。下文的 `~/adr_project` = 你实际 clone 的那个目录。
+
 飞机：**cf2**（`config/level2.toml`：`id = 2`，`channel = 80`，`drone = "cf21B_500"`）。
 控制器只有一个：`lsy_drone_racing/control/level2_rl_kappa_controller.py`（`level2.toml` 已设为默认，
 `control_mode = "attitude"`）。换网络、调激进程度都**不用改代码**，只改环境变量和 `kappa.txt`。

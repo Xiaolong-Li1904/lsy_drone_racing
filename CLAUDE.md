@@ -17,7 +17,9 @@ read it first; this file is background for you.
 - **Deployment uses the UKF estimator**: `pixi run -e deploy estimator --drone_name cf2 --estimator_type ukf`
   (the default `diff` must not be used). Always give this exact command.
 - Branches: `adr_project` repo branch `real-flight` (code) and the fork `Xiaolong-Li1904/lsy_drone_racing`
-  `main` hold the same code. Flight logs go to `adr_project` branch `flight-logs` only.
+  `main` hold the same code — **always push both**; the user pulls from the **fork** on the lab PC (usually
+  `~/lsy_drone_racing`; LAB_DEPLOY's `~/adr_project` means whichever clone is used). Flight logs go to
+  `adr_project` branch `flight-logs` only (fixed in `fly.sh`, regardless of the clone).
 - Files must stay LF (`.sh` break on Linux with CRLF); `tools/*.sh`, `fly.sh`, `note.sh`, `bag.sh` are mode 755.
 
 ## Controller and policies

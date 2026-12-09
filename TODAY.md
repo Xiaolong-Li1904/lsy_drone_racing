@@ -4,18 +4,23 @@
 
 ## 1. 更新代码（你来做）
 
-- 目录：`~/adr_project`，分支 `real-flight`。
+- 用户在实验室是从 **fork `https://github.com/Xiaolong-Li1904/lsy_drone_racing`（分支 `main`）** 拉代码的；
+  它和 `adr_project` 的 `real-flight` 分支是同一份代码。先找到这台电脑上那个 clone 的目录
+  （`git remote -v` 显示 `Xiaolong-Li1904/lsy_drone_racing`，常见是 `~/lsy_drone_racing`），下面所有命令都在那个目录里做；
+  本文件和 LAB_DEPLOY.md 里写的 `~/adr_project` 都换成那个目录。
+- 飞行记录不管从哪个仓库 clone，都会上传到 `adr_project` 的 `flight-logs` 分支（`fly.sh` 里固定），不用改。
 - `git pull`。如果因为本地改动拉不下来（通常是 `kappa.txt` 或 `config/level2.toml`），先 `git stash` 再 `git pull`。
   **不要** `git reset --hard`，**不要**删除或改动 `flight_logs/`（里面是真机飞行记录）。
 - 确认：`artifacts/race_init/` 里有 `l3_kd1_tilt1.15.npz` 和 `l3_kg6bbb_tilt1.15.npz`，
   根目录有 `fly.sh`、`note.sh`、`bag.sh`（`ls -l *.sh` 应该是可执行的 `-rwxr-xr-x`）。
-- 如果 `~/adr_project` 不存在：
-  `cd ~ && git clone -b real-flight --single-branch https://github.com/Xiaolong-Li1904/adr_project.git`
+- 如果这台电脑上还没有 fork 的 clone：
+  `cd ~ && git clone https://github.com/Xiaolong-Li1904/lsy_drone_racing.git`（目录 `~/lsy_drone_racing`）
 - 然后完整阅读 `CLAUDE.md` 和 `LAB_DEPLOY.md`。
 
 ## 2. 检查旧飞行记录（你来做）
 
-- `ls ~/adr_project/flight_logs/`：有文件 → `./fly.sh upload` 补传（只上传，不起飞）。
+- 看 `flight_logs/` 有没有文件（当前目录，以及以前用过的 `~/adr_project/flight_logs/` 如果存在）：
+  有 → 在对应目录里 `./fly.sh upload` 补传（只上传，不起飞）。
 - GitHub 上目前还没有 `flight-logs` 分支 = 之前一条记录都没上传过。
 - **起飞前先把上传账号弄好**：`ls ~/.git-credentials` 不存在 → 上传在后台进行，问密码时会卡住或混进飞行输出。
   所以第一圈之前：`./note.sh 开始测试` → `./fly.sh upload` → 再在前台手动推一次
@@ -33,7 +38,7 @@
 
 ## 3b. 记录（全部自动，除了备注）
 
-- 终端4 整场录 rosbag：`cd ~/adr_project` → `./bag.sh`（终端1、2 起来之后、第一圈之前开；最后一圈后 Ctrl+C 停止录制，
+- 终端4 整场录 rosbag：`cd` 到 fork 的目录 → `./bag.sh`（终端1、2 起来之后、第一圈之前开；最后一圈后 Ctrl+C 停止录制，
   不影响飞机）。`bags/` 只存本地、不上传，提醒用户最后用 U 盘拷走。`./bag.sh` 如果报错，不影响飞行，把错误告诉用户即可。
 - `./fly.sh` 每圈自动保存：`.npz`（每步数据）、`<时间>_console.txt`（终端输出）、`flights.csv`（每圈一行汇总），并上传。
 - **每圈飞完问用户一句**：电池怎样、发生了什么，然后给他一条短命令，例如 `./note.sh 电池红闪 正常完成`。
