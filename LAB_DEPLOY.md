@@ -11,8 +11,9 @@
 
 ```bash
 cd ~
-git clone -b real-flight --single-branch https://github.com/Xiaolong-Li1904/adr_project.git
-cd ~/adr_project
+git clone https://github.com/Xiaolong-Li1904/lsy_drone_racing.git      # fork（实验室用这个）
+cd ~/lsy_drone_racing
+# 或者：git clone -b real-flight --single-branch https://github.com/Xiaolong-Li1904/adr_project.git
 
 git config --global user.name  "Xiaolong-Li1904"
 git config --global user.email "Xiaolong-Li1904@users.noreply.github.com"
@@ -23,9 +24,13 @@ git config --global credential.helper store
 - 第一次 `pixi run -e deploy ...` 会自动安装环境（含 ROS2）并编译 `ros_ws`，需要联网，等几分钟。
 - 第一次上传飞行记录时会问用户名和密码：用户名 `Xiaolong-Li1904`，密码填 **GitHub token**（不是登录密码）。
   之后不再问（token 明文存在本用户的 `~/.git-credentials`）。
-- 换另一台电脑登同一个用户：`ls ~/.git-credentials ~/adr_project` 都在 → 什么都不用做；
+  **第一圈之前先在前台输一次 token**（上传在后台进行，问密码时会卡住或混进飞行输出）：
+  `./note.sh 开始测试` → `./fly.sh upload` → `git push https://github.com/Xiaolong-Li1904/adr_project.git flight-logs`
+  （按提示输入用户名和 token）。之后 `cat .git/flight-logs-push.log` 最后一行 `ok ...` = 正常。
+- 换另一台电脑登同一个用户：`ls ~/.git-credentials` 和代码目录都在 → 什么都不用做；
   不在（用户目录不共享）→ 重新做本节。
-- 已经 clone 过：`cd ~/adr_project && git pull` 更新代码。
+- 已经 clone 过：在代码目录里 `git pull` 更新代码。拉不下来（本地改过 `kappa.txt` 等）→ `git stash` 再 `git pull`，
+  之后 `echo 0 > kappa.txt`。**不要** `git reset --hard`，**不要删** `flight_logs/`。
 
 可选，确认这台电脑能跑：`pixi run python scripts/sim.py --config level2.toml --n_runs 1`，最后 `Finished: True` 即可。
 
@@ -59,7 +64,8 @@ echo 0 > kappa.txt
 - `pixi shell -e deploy` = 让这个终端进入 deploy 环境（提示符前出现 `(lsy_drone_racing:deploy)`）。
   只在打开终端时做一次；换网络、改 kappa、连飞多圈都**不用重新进**。关了终端或 `exit` 后要重新进并重新 `export`。
 - `./fly.sh` = 官方 `python scripts/deploy.py --config level2.toml` + 飞完自动上传飞行记录。
-  两者二选一，**不要写在一起**。用官方命令也能飞，记录只存本地（事后补传见第 5 节）。
+  两者二选一，**不要写在一起**。用官方命令也能飞，但只有 `.npz` 记录（存本地，事后 `./fly.sh upload` 补传），
+  没有终端输出、`flights.csv` 和 rosbag —— **今天每圈都用 `./fly.sh`**。
 - 注意是 `./fly.sh`（点、斜杠），不是 `.fly.sh`。
 
 - **rosbag 每圈自动录、自动上传**（`./fly.sh` 里，不用另开终端）：起飞前 1.5 秒开始录全部 ROS 话题
@@ -102,7 +108,7 @@ echo 0 > kappa.txt
 |---|---|
 | `l3_kd1_tilt1.15.npz` | **2026-12-09 新，最推荐，默认网络**（不设 `ADR_RL_POLICY` 时用它）（原名 KD1_level3_kappa_policy_3000）。L3 通用 κ 网络（随机赛道训练，不限于 level2）。κ ≤ 0.5 倾角上限 1.0 rad，κ > 0.5 逐步放宽到 1.15。level2 赛道、延迟 0.45–0.75 步：κ 0 97 %/5.40 s，κ 0.5 96 %/5.23 s。L3 3000 条赛道 98.9 %/5.75 s（f10 98.6 %/5.87 s）；延迟 1.5 步 97.6 %（f10 95.8 %） |
 | `l3_kg6bbb_tilt1.15.npz` | **2026-12-09 新，备选**（原名 KG6bbb_level3_kappa_policy_3000）。L3 通用 κ 网络，L2 风格赛道上最稳。倾角规则同 l3_kd1 |
-| `l2_kp1_tilt1.15.npz` | **最新、最快**。按真机实测等效延迟约 **0.6 步**训练（延迟 0.4–0.8 步、推力 ±10 %）。延迟 0.6：kappa 0 98 %/3.84 s，kappa 1 93 %/3.64 s（比 l2_delay1 快约 0.25 s）。推力偏差超过 ±10 % 时退回 l2_robust |
+| `l2_kp1_tilt1.15.npz` | （= kP1_level2_policy_12000）L2 专用，仿真里最快。按真机等效延迟约 **0.6 步**训练（延迟 0.4–0.8 步、推力 ±10 %）。延迟 0.6：kappa 0 98 %/3.84 s，kappa 1 93 %/3.64 s（比 l2_delay1 快约 0.25 s）。推力偏差超过 ±10 % 时退回 l2_robust |
 | `l2_robust_tilt1.15.npz` | （= kFclr_level2_policy_4500）L2 专用，κ 0→1。延迟 0–2 步都训练过（kappa 1：无延迟 97 %/3.94 s，延迟1 98 %/4.07 s，延迟2 90 %/4.29 s） |
 | `l2_delay1_tilt1.15.npz` | 专门针对 **1 步延迟**（20 ms）（kappa 0→1：100 %/4.11 → 99 %/3.88 s）；**无延迟时 kappa 1 只有 62 %**；延迟 0.6 时这一系 kappa 1 约 82 % |
 | `general_tilt1.0.npz` | （= f10_policy_1500）通用保底基线（2026-12-09 前是默认网络）（level2、延迟 0.45–0.75：97 %/5.62 s），kappa 对它无效 |
@@ -182,6 +188,7 @@ l2 系列的选择（延迟见第 5 节 `equiv_delay_steps`）：约 0.4–0.8 �
 - 手动补传：`git push https://github.com/Xiaolong-Li1904/adr_project.git flight-logs`
 - 每圈的 rosbag 在 `flight_logs/bags/`，同样每圈自动上传（见第 1 节）。> 95 MB 的单个文件不上传、只留本地（会打印 WARNING）。
 - **上传只去 `adr_project` 的 `flight-logs` 分支**，不会推到 fork（fork 只放代码）。
+- **全部飞完**：最后的备注 `./note.sh ...` → `./fly.sh upload` → `cat .git/flight-logs-push.log` 看到 `ok` 再关电脑。
 
 看结果 / 估计真机延迟：
 
@@ -199,8 +206,9 @@ python scripts/analyze_flight_log.py              # flight_logs/ 下全部记录
 - RViz 里能看到 `cf2`（看不到 = Vicon 里没勾选）
 - 终端2 在打印频率信息
 - 电池、场地、Ctrl+C
-- `echo $ADR_RL_POLICY` 和 `cat kappa.txt`
-- `pwd` 是 `~/adr_project`（在别的文件夹起飞 = 不是我们的网络，也没有记录）
+- 终端2 用的是 `--estimator_type ukf`
+- `echo $ADR_RL_POLICY` 和 `cat kappa.txt`（空 = 默认网络 l3_kd1）
+- `pwd` 是代码目录（`~/lsy_drone_racing` 或 `~/adr_project`；在别的文件夹起飞 = 不是我们的网络，也没有记录）
 - 不摆门空飞练习：`level2.toml` 里 `real_track_objects = false`
 - 摆门参考：`python scripts/nominal_frame_publisher.py --config level2.toml`，RViz 添加 MarkerArray `/nominal_frames`
 
