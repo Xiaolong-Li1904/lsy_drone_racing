@@ -26,7 +26,7 @@ read it first; this file is background for you.
 
 - `Level2RLKappaController`: numpy MLP inference (feature_version 3, n_hist 2, n_vhist 1, 4 gates, 4 pillars),
   outputs [roll, pitch, yaw, collective thrust] in attitude mode at 50 Hz.
-- Policy: env `ADR_RL_POLICY` (path) overrides `default_policy` = `artifacts/race_init/general_tilt1.0.npz`.
+- Policy: env `ADR_RL_POLICY` (path) overrides `default_policy` = `artifacts/race_init/l3_kd1_tilt1.15.npz` (was general_tilt1.0 until 2026-12-09).
 - kappa (0 safest .. 1 fastest): `ADR_KAPPA_FILE` (re-read each run) > `ADR_KAPPA` > 0. For kappa policies the
   roll/pitch limit widens from 1.0 rad to `kappa_tilt_hi` with kappa (as in training).
 - Policies added 2026-12-09 (from the training session; level2 track, random delay 0.45–0.75 step, mean time):

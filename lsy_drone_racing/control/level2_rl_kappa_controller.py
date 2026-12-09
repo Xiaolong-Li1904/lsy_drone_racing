@@ -30,7 +30,7 @@ from lsy_drone_racing.rl.features import policy_input
 
 class Level2RLKappaController(Level2RLController):
     # Used when ADR_RL_POLICY is not set: the generalist policy (no kappa, tilt 1.0) as a safe fallback.
-    default_policy = Path(__file__).parents[2] / "artifacts/race_init/general_tilt1.0.npz"
+    default_policy = Path(__file__).parents[2] / "artifacts/race_init/l3_kd1_tilt1.15.npz"
     def __init__(self, obs, info, config):
         super().__init__(obs, info, config)
         self._vel_hist = np.zeros((1, max(self._policy.n_vhist, 1), 3))  # newest first

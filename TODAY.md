@@ -52,7 +52,7 @@
 
 | 步 | 网络 | κ | 设置 |
 |---|---|---|---|
-| 1 | f10 基线 | — | `unset ADR_RL_POLICY` |
+| 1 | f10 基线 | — | `export ADR_RL_POLICY=artifacts/race_init/general_tilt1.0.npz`（默认网络已是 l3_kd1，f10 要显式指定） |
 | 2 | **l3_kd1**（最推荐） | 0 | `export ADR_RL_POLICY=artifacts/race_init/l3_kd1_tilt1.15.npz`，`echo 0 > kappa.txt` |
 | 3 | l3_kd1 | 0.5 | `echo 0.5 > kappa.txt`（第 2 步稳定才做） |
 | 4 | l3_kg6bbb（备选） | 0 | `export ADR_RL_POLICY=artifacts/race_init/l3_kg6bbb_tilt1.15.npz`，`echo 0 > kappa.txt` |

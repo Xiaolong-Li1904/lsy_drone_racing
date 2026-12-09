@@ -1,10 +1,10 @@
 === File names in this folder (renamed 2026-11-24; the notes below use the original training names) ===
-general_tilt1.0.npz       = f10_policy_1500.npz           (generalist, no kappa, tilt 1.0; controller default)
+general_tilt1.0.npz       = f10_policy_1500.npz           (generalist, no kappa, tilt 1.0)
 l2_robust_tilt1.15.npz    = kFclr_level2_policy_4500.npz  (kappa, tilt 1.15, delay 0-2)
 l2_delay1_tilt1.15.npz    = kD1_level2_policy_6000.npz    (kappa, tilt 1.15, delay fixed 1 step)
 l2_risky_tilt1.4.npz      = kDdrk_level2_policy_3000.npz  (kappa, tilt up to 1.4 -- may lose altitude on the real drone)
 l2_kp1_tilt1.15.npz       = kP1_level2_policy_12000.npz   (kappa, tilt 1.15, fractional delay 0.4-0.8 step, thrust 0.9-1.1)
-l3_kd1_tilt1.15.npz       = KD1_level3_kappa_policy_3000.npz    (2026-12-09; L3 generalist kappa, k0 0.5 -> tilt 1.0 up to kappa 0.5, then up to 1.15; most recommended)
+l3_kd1_tilt1.15.npz       = KD1_level3_kappa_policy_3000.npz    (2026-12-09; controller default since 2026-12-09; L3 generalist kappa, k0 0.5 -> tilt 1.0 up to kappa 0.5, then up to 1.15; most recommended)
 l3_kg6bbb_tilt1.15.npz    = KG6bbb_level3_kappa_policy_3000.npz (2026-12-09; L3 generalist kappa, same tilt rule; most reliable on L2-style tracks)
 NOTE: KD1_level3 (l3_kd1) is unrelated to kD1_level2 (l2_delay1).
 Chain: f10 -> kF115 -> kFc -> robust (kFclr) -> delay1 (kD1) -> kE2 -> kG3 -> kH3 -> kp1 (kP1); only general, robust, delay1, kp1 (and risky) are in this repo. Training checkpoints (.pkl, D_r12 / K_r14 meta inits) are not in this repo (flight only).

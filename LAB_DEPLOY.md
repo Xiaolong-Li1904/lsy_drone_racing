@@ -100,17 +100,17 @@ echo 0 > kappa.txt
 
 | 网络 (`artifacts/race_init/`) | 说明 |
 |---|---|
-| `l3_kd1_tilt1.15.npz` | **2026-12-09 新，最推荐**（原名 KD1_level3_kappa_policy_3000）。L3 通用 κ 网络（随机赛道训练，不限于 level2）。κ ≤ 0.5 倾角上限 1.0 rad，κ > 0.5 逐步放宽到 1.15。level2 赛道、延迟 0.45–0.75 步：κ 0 97 %/5.40 s，κ 0.5 96 %/5.23 s。L3 3000 条赛道 98.9 %/5.75 s（f10 98.6 %/5.87 s）；延迟 1.5 步 97.6 %（f10 95.8 %） |
+| `l3_kd1_tilt1.15.npz` | **2026-12-09 新，最推荐，默认网络**（不设 `ADR_RL_POLICY` 时用它）（原名 KD1_level3_kappa_policy_3000）。L3 通用 κ 网络（随机赛道训练，不限于 level2）。κ ≤ 0.5 倾角上限 1.0 rad，κ > 0.5 逐步放宽到 1.15。level2 赛道、延迟 0.45–0.75 步：κ 0 97 %/5.40 s，κ 0.5 96 %/5.23 s。L3 3000 条赛道 98.9 %/5.75 s（f10 98.6 %/5.87 s）；延迟 1.5 步 97.6 %（f10 95.8 %） |
 | `l3_kg6bbb_tilt1.15.npz` | **2026-12-09 新，备选**（原名 KG6bbb_level3_kappa_policy_3000）。L3 通用 κ 网络，L2 风格赛道上最稳。倾角规则同 l3_kd1 |
 | `l2_kp1_tilt1.15.npz` | **最新、最快**。按真机实测等效延迟约 **0.6 步**训练（延迟 0.4–0.8 步、推力 ±10 %）。延迟 0.6：kappa 0 98 %/3.84 s，kappa 1 93 %/3.64 s（比 l2_delay1 快约 0.25 s）。推力偏差超过 ±10 % 时退回 l2_robust |
 | `l2_robust_tilt1.15.npz` | （= kFclr_level2_policy_4500）L2 专用，κ 0→1。延迟 0–2 步都训练过（kappa 1：无延迟 97 %/3.94 s，延迟1 98 %/4.07 s，延迟2 90 %/4.29 s） |
 | `l2_delay1_tilt1.15.npz` | 专门针对 **1 步延迟**（20 ms）（kappa 0→1：100 %/4.11 → 99 %/3.88 s）；**无延迟时 kappa 1 只有 62 %**；延迟 0.6 时这一系 kappa 1 约 82 % |
-| `general_tilt1.0.npz` | （= f10_policy_1500）不设 `ADR_RL_POLICY` 时的默认。通用保底基线（level2、延迟 0.45–0.75：97 %/5.62 s），kappa 对它无效 |
+| `general_tilt1.0.npz` | （= f10_policy_1500）通用保底基线（2026-12-09 前是默认网络）（level2、延迟 0.45–0.75：97 %/5.62 s），kappa 对它无效 |
 | `l2_risky_tilt1.4.npz` | 倾角上限 1.4 rad，超过真机能维持高度的 1.15，kappa > 0.5 可能掉高，慎用 |
 
 - 确认当前设置：`echo $ADR_RL_POLICY; cat kappa.txt`（`./fly.sh` 第一行也会打印 `[fly] policy=... kappa=...`）
 - 只飞一次某个网络：`ADR_RL_POLICY=artifacts/race_init/general_tilt1.0.npz ./fly.sh`
-- 回到默认网络：`unset ADR_RL_POLICY`
+- 回到默认网络（l3_kd1）：`unset ADR_RL_POLICY`
 - 改代码里的默认网络：`level2_rl_kappa_controller.py` 的 `default_policy`（环境变量优先）。
 - 文件名里的 `tilt` = 最大倾角（rad）。`l2_*` 网络是在 `level2.toml` 的赛道上训练的，**不要改门和柱子的位置**；
   `l3_*` 和 `general` 是随机赛道上训练的通用网络。
@@ -131,7 +131,7 @@ echo 0.3 > kappa.txt && ./fly.sh
 
 | 步 | 网络 | kappa | 目的 | 仿真参考（level2，延迟 0.45–0.75） |
 |---|---|---|---|---|
-| 1 | general（`unset ADR_RL_POLICY`） | — | 确认链路、基线、测延迟 | 97 %/5.62 s |
+| 1 | general（`export ADR_RL_POLICY=artifacts/race_init/general_tilt1.0.npz`） | — | 确认链路、基线、测延迟 | 97 %/5.62 s |
 | 2 | **l3_kd1** | 0 | 重点 | 97 %/5.40 s |
 | 3 | l3_kd1 | 0.5 | 第 2 步稳定才做 | 96 %/5.23 s |
 | 4 | l3_kg6bbb | 0 | 备选 | |
@@ -141,7 +141,7 @@ echo 0.3 > kappa.txt && ./fly.sh
 
 ```bash
 # 1
-unset ADR_RL_POLICY
+export ADR_RL_POLICY=artifacts/race_init/general_tilt1.0.npz
 ./fly.sh
 # 2
 export ADR_RL_POLICY=artifacts/race_init/l3_kd1_tilt1.15.npz

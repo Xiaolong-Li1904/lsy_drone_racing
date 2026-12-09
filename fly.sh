@@ -96,7 +96,7 @@ if [ "${FLY_DEPLOY_CMD:-}" = "true" ]; then
     echo "[fly] upload only (no flight)"
 else
     STAMP=$(date +%Y%m%d_%H%M%S)
-    POLICY=${ADR_RL_POLICY:-general_tilt1.0.npz}
+    POLICY=${ADR_RL_POLICY:-l3_kd1_tilt1.15.npz}
     POLICY=$(basename "$POLICY")
     KAPPA=$(cat "${ADR_KAPPA_FILE:-/nonexistent}" 2>/dev/null || echo "${ADR_KAPPA:-0}")
     KAPPA=$(echo $KAPPA)   # strip whitespace / newline
