@@ -46,8 +46,9 @@ read it first; this file is background for you.
     if thrust is far off. Sim check needs a fractional-delay wrapper ((1-f) u[t-k] + f u[t-k-1]).
   - `general_tilt1.0` (= f10_1500): generalist, no kappa, ~5.5 s.
   - `l2_risky_tilt1.4` (= kDdrk_3000): tilt up to 1.4 rad > ~1.15 rad hover limit; may lose altitude.
-- Recommended plan (2026-12-09, LAB_DEPLOY §4 has the commands): general (f10) baseline → l3_kd1 k0 → l3_kd1 k0.5
-  if stable → l3_kg6bbb k0 (backup) → l2_robust k0→1 if time allows.
+- Plan 2026-12-09 (decided by the user): every policy 2 flights at kappa 0, in the order general, l3_kd1, l3_kg6bbb,
+  l2_robust, l2_kp1, l2_delay1, l2_risky; fly all regardless of result (crash / not completed), record and upload
+  everything; stop only for hardware damage or safety. TODAY.md / LAB_DEPLOY §4 have the commands.
 - The training PC's local repo also has a `--loop` / `--max_laps` mode (edits official `deploy.py` and
   `real_race_env.py`; gate sequence 0,1,2,3,1, then loops 1→2→3). It is **not** in this repo — do not add it
   without the user's decision (it breaks the "official files unchanged" rule).

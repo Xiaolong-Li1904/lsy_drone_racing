@@ -46,21 +46,35 @@
 - **每圈飞完问用户一句**：电池怎样、发生了什么，然后给他一条短命令，例如 `./note.sh 电池红闪 正常完成`。
   备注会跟下一圈一起上传；最后一圈之后用 `./fly.sh upload` 再传一次。
 
-## 4. 飞行顺序（命令见 LAB_DEPLOY.md 第 4 节）
+## 4. 飞行计划（用户已确定，2026-12-09）：每个网络飞 2 圈，κ 全部 = 0
 
-终端3 先做一次：`pixi shell -e deploy`，`export ADR_KAPPA_FILE=$PWD/kappa.txt`
+**不管结果如何（完成、Task not completed、撞门、坠毁）都按顺序飞完、都记录上传，不因为结果跳过或改顺序。**
+只有两种情况停下来问用户：飞机/桨损坏需要修，或者有安全问题。
 
-| 步 | 网络 | κ | 设置 |
-|---|---|---|---|
-| 1 | f10 基线 | — | `export ADR_RL_POLICY=artifacts/race_init/general_tilt1.0.npz`（默认网络已是 l3_kd1，f10 要显式指定） |
-| 2 | **l3_kd1**（最推荐） | 0 | `export ADR_RL_POLICY=artifacts/race_init/l3_kd1_tilt1.15.npz`，`echo 0 > kappa.txt` |
-| 3 | l3_kd1 | 0.5 | `echo 0.5 > kappa.txt`（第 2 步稳定才做） |
-| 4 | l3_kg6bbb（备选） | 0 | `export ADR_RL_POLICY=artifacts/race_init/l3_kg6bbb_tilt1.15.npz`，`echo 0 > kappa.txt` |
-| 5 | l2_robust | 0 → 1 | `export ADR_RL_POLICY=artifacts/race_init/l2_robust_tilt1.15.npz`（时间够再测） |
+终端3 先做一次：`pixi shell -e deploy`，`export ADR_KAPPA_FILE=$PWD/kappa.txt`，`echo 0 > kappa.txt`
 
-每步之后：`./fly.sh`。飞完：
-- 看 `Track time`；`cat .git/flight-logs-push.log` 最后一行是 `ok ...` = 上传成功。
-- `python scripts/analyze_flight_log.py` 看 `equiv_delay_steps`，把结果告诉用户。
-- 晃动、过冲、掉高 → 退回上一个稳定的网络 / κ。
+| 圈 | 网络 | 换网络时输入（每个网络只输一次，然后 `./fly.sh` 两次） |
+|---|---|---|
+| 1–2 | general（f10 基线） | `export ADR_RL_POLICY=artifacts/race_init/general_tilt1.0.npz` |
+| 3–4 | l3_kd1 | `export ADR_RL_POLICY=artifacts/race_init/l3_kd1_tilt1.15.npz` |
+| 5–6 | l3_kg6bbb | `export ADR_RL_POLICY=artifacts/race_init/l3_kg6bbb_tilt1.15.npz` |
+| 7–8 | l2_robust | `export ADR_RL_POLICY=artifacts/race_init/l2_robust_tilt1.15.npz` |
+| 9–10 | l2_kp1 | `export ADR_RL_POLICY=artifacts/race_init/l2_kp1_tilt1.15.npz` |
+| 11–12 | l2_delay1 | `export ADR_RL_POLICY=artifacts/race_init/l2_delay1_tilt1.15.npz` |
+| 13–14 | l2_risky（最后，倾角大、可能掉高） | `export ADR_RL_POLICY=artifacts/race_init/l2_risky_tilt1.4.npz` |
+
+- κ 全程保持 0（`cat kappa.txt` = 0），不要改。
+- 14 圈、实验室约 1 小时：每圈（摆回起点 + 起飞 + 备注）尽量 3–4 分钟内。提前提醒用户换电池。
+  时间不够时，按上表顺序飞到哪算哪，没飞到的告诉用户。
+- 每圈 `./fly.sh` 第一行 `[fly] policy=...` 确认网络对，再让用户按回车（实际是 `./fly.sh` 回车即起飞，所以在输入前确认）。
+- 坠毁 / 没完成：这一圈的记录照样保存上传（`fly.sh` 自动做）。把飞机摆回起点，检查桨，继续下一圈。
+
+每圈飞完（你来做，尽量快）：
+- 告诉用户 `[fly] result:` 那一行（Track time 或 Task not completed）。
+- 问一句发生了什么 / 电池，给一条短命令：`./note.sh 第N圈 网络名 结果 电池...`
+- 每个网络两圈飞完后：`python scripts/analyze_flight_log.py` 看 `equiv_delay_steps`，简短告诉用户。
+- 偶尔看 `cat .git/flight-logs-push.log` 最后一行是 `ok ...`；不是就告诉用户（下一圈会自动补传）。
+
+全部飞完：`./note.sh 结束` → `./fly.sh upload` → 确认 push log 是 `ok` 再关电脑。
 
 安全：每次回车前确认飞机在起点、电池够、场地没人、手在 Ctrl+C 上（Ctrl+C = 急停，飞机会掉下来）。

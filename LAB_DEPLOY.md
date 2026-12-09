@@ -131,43 +131,24 @@ echo 0.3 > kappa.txt && ./fly.sh
 `kappa.txt` 每次 `./fly.sh` 开始时读取。建议 0 → 0.3 → 0.5 → 0.7 → 1.0，每档飞稳再加；**换网络时 kappa 回到 0**。
 优先级：`ADR_KAPPA_FILE` 文件 > 环境变量 `ADR_KAPPA` > 默认 0。
 
-### 建议飞行顺序
+### 飞行计划（2026-12-09 确定）：每个网络 2 圈，κ = 0，结果不论都飞完、都上传
 
-2026-12-09 起（训练会话建议）：
+| 圈 | 网络 |
+|---|---|
+| 1–2 | `general_tilt1.0.npz`（f10 基线） |
+| 3–4 | `l3_kd1_tilt1.15.npz` |
+| 5–6 | `l3_kg6bbb_tilt1.15.npz` |
+| 7–8 | `l2_robust_tilt1.15.npz` |
+| 9–10 | `l2_kp1_tilt1.15.npz` |
+| 11–12 | `l2_delay1_tilt1.15.npz` |
+| 13–14 | `l2_risky_tilt1.4.npz`（最后） |
 
-| 步 | 网络 | kappa | 目的 | 仿真参考（level2，延迟 0.45–0.75） |
-|---|---|---|---|---|
-| 1 | general（`export ADR_RL_POLICY=artifacts/race_init/general_tilt1.0.npz`） | — | 确认链路、基线、测延迟 | 97 %/5.62 s |
-| 2 | **l3_kd1** | 0 | 重点 | 97 %/5.40 s |
-| 3 | l3_kd1 | 0.5 | 第 2 步稳定才做 | 96 %/5.23 s |
-| 4 | l3_kg6bbb | 0 | 备选 | |
-| 5 | l2_robust | 0 → 1 | 时间够再测 | |
+每个网络：先输一次 `export ADR_RL_POLICY=artifacts/race_init/<网络>`，然后 `./fly.sh` 两次（一次一行）。
+`kappa.txt` 全程 = 0。坠毁 / 没完成也照样记录上传，摆回起点继续；只有飞机损坏或安全问题才停。
+时间不够就按顺序飞到哪算哪。每圈后 `./note.sh 第N圈 结果 电池...`。
 
-每一步的命令（终端3，已在 `pixi shell -e deploy` 且做过 `export ADR_KAPPA_FILE=$PWD/kappa.txt`；一次粘贴一行）：
-
-```bash
-# 1
-export ADR_RL_POLICY=artifacts/race_init/general_tilt1.0.npz
-./fly.sh
-# 2
-export ADR_RL_POLICY=artifacts/race_init/l3_kd1_tilt1.15.npz
-echo 0 > kappa.txt
-./fly.sh
-# 3
-echo 0.5 > kappa.txt
-./fly.sh
-# 4
-export ADR_RL_POLICY=artifacts/race_init/l3_kg6bbb_tilt1.15.npz
-echo 0 > kappa.txt
-./fly.sh
-# 5
-export ADR_RL_POLICY=artifacts/race_init/l2_robust_tilt1.15.npz
-echo 0 > kappa.txt
-./fly.sh
-```
-
-l2 系列的选择（延迟见第 5 节 `equiv_delay_steps`）：约 0.4–0.8 步 → `l2_kp1`；约 1 步 → `l2_delay1`；接近 0 或 ≥ 1.5 → `l2_robust`。
-新网络晃动、过冲或掉高（推力不对）→ 退回 `general` 或 `l2_robust`。
+以后挑 l2 网络的参考（延迟见第 5 节 `equiv_delay_steps`）：约 0.4–0.8 步 → `l2_kp1`；约 1 步 → `l2_delay1`；接近 0 或 ≥ 1.5 → `l2_robust`。
+（以后挑网络用；今天按上面的计划全部飞完，不因结果退回或跳过。）
 
 连续多圈的 `--loop` 模式目前只在训练那台电脑的本地仓库里（改了官方 `deploy.py` / `real_race_env.py`），**本仓库没有**。
 
