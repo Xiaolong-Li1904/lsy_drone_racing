@@ -72,9 +72,15 @@ to last gate.
   Tested 2026-12-09 in a temp clone (sim run, fake Track time, Ctrl+C mid-flight, upload to a local bare remote).
 - `note.sh <text>` appends a timestamped line to `flight_logs/notes.txt` (battery, what happened); uploaded with
   the next `./fly.sh`. Ask the user for a note after each flight and offer the short command.
-- `bag.sh` (terminal 4, whole session): `ros2 bag record -a -o bags/<stamp>` in the deploy env; `bags/` is in
-  `.git/info/exclude`, never uploaded (copy by USB). Warns below 2 GB free. Not testable on Windows — if it fails
-  on the lab PC, check `ros2 topic list` (Zenoh RMW from the pixi activation) and report; it does not affect flying.
+- Per-flight rosbag in `fly.sh` (default on, `FLY_BAG=0` off): `ros2 bag record -a -o flight_logs/bags/<stamp>
+  -s mcap --storage-preset-profile zstd_fast -b 50000000` (falls back to plain `record -a -b 50000000`), started
+  1.5 s before deploy in its own process group (`set -m`, so terminal Ctrl+C does not hit it), stopped with
+  INT→TERM→KILL after deploy ends; output in `flight_logs/bags/<stamp>_record.txt`. Uploaded with the logs after
+  every flight; files > 95 MB stay local. Needs `ros2` on PATH (inside `pixi shell -e deploy`), otherwise warns and
+  flies without a bag. Tested on Windows only with a fake `ros2` (normal, fallback, Ctrl+C, no ros2, size cap) —
+  the real recording must be checked after the first lab flight (`ls flight_logs/bags/`, `*_record.txt`).
+- `bag.sh` (optional terminal 4, whole session, local only in `bags/`, never uploaded).
+- Uploads go ONLY to `adr_project` branch `flight-logs`; code goes to both repos (fork main + real-flight).
 - `scripts/analyze_flight_log.py`: fits measured roll/pitch to commanded roll/pitch shifted by d steps;
   `equiv_delay_steps = raw lag - 1.33` (sim baseline). Sim check: added delay 0/1/2 → 0.00/1.02/1.90.
   ~0.4-0.8 → l2_kp1; ~1 → l2_delay1; ~0 or ≥1.5 → l2_robust. Estimator is ukf (required); it affects the delay estimate.

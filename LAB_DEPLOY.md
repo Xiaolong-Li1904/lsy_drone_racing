@@ -62,16 +62,14 @@ echo 0 > kappa.txt
   两者二选一，**不要写在一起**。用官方命令也能飞，记录只存本地（事后补传见第 5 节）。
 - 注意是 `./fly.sh`（点、斜杠），不是 `.fly.sh`。
 
-```bash
-# 终端4: 录 rosbag（整场一直开着；终端1、2 起来之后、第一圈之前开）
-cd ~/adr_project
-./bag.sh
-```
-
-- 录全部 ROS 话题（Vicon 原始数据、估计器输出、发给飞机的指令、tf…），补 `.npz` 里没有的部分（估计器本身的延迟/噪声）。
-- 独立进程，**不影响控制**。最后一圈飞完在终端4按 Ctrl+C = 只停止录制，和飞机无关。
-- 存在 `bags/<日期>_<时间>/`，**只在本地、不上传 git**（太大）。飞完用 U 盘拷走。开始时会打印剩余硬盘空间，< 2 GB 会警告。
-- 只看有哪些话题：`./bag.sh --topics`
+- **rosbag 每圈自动录、自动上传**（`./fly.sh` 里，不用另开终端）：起飞前 1.5 秒开始录全部 ROS 话题
+  （Vicon 原始数据、估计器输出、发给飞机的指令、tf…），deploy 结束后停止，存到 `flight_logs/bags/<日期>_<时间>/`，
+  和 `.npz` 一起上传。mcap + zstd 压缩，按 50 MB 分文件（GitHub 单文件上限 100 MB）。
+  - 需要终端3 在 `pixi shell -e deploy` 里（`ros2` 才能用）；否则打印 WARNING，照常起飞，只是这一圈没有 bag。
+  - 录制在独立进程组：飞行中按 Ctrl+C 只急停飞机，bag 会正常收尾。
+  - 第一圈飞完检查：`ls flight_logs/bags/`，以及 `cat flight_logs/bags/*_record.txt` 有没有报错。
+  - 关掉：`export FLY_BAG=0`。
+- 可选备份（一般不需要）：终端4 `./bag.sh` 整场录一个大 bag，存 `bags/`，只在本地、不上传；`./bag.sh --topics` 列出话题。
 
 ## 2. 按下回车后会发生什么（和官方完全一样）
 
@@ -182,7 +180,8 @@ l2 系列的选择（延迟见第 5 节 `equiv_delay_steps`）：约 0.4–0.8 �
 - 上传失败（没网、token 不对）不影响飞行，下次 `./fly.sh` 一起补传。状态：`cat .git/flight-logs-push.log`（最后一行 `ok 时间` = 成功）。
 - 只上传不起飞（备注之后、或用官方命令飞过的）：`./fly.sh upload`
 - 手动补传：`git push https://github.com/Xiaolong-Li1904/adr_project.git flight-logs`
-- rosbag 见第 1 节终端4（`./bag.sh`），只存本地。
+- 每圈的 rosbag 在 `flight_logs/bags/`，同样每圈自动上传（见第 1 节）。> 95 MB 的单个文件不上传、只留本地（会打印 WARNING）。
+- **上传只去 `adr_project` 的 `flight-logs` 分支**，不会推到 fork（fork 只放代码）。
 
 看结果 / 估计真机延迟：
 

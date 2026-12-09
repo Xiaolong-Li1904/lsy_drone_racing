@@ -8,9 +8,12 @@
 # Per flight (also after Ctrl+C):
 #   - the controller writes flight_logs/<stamp>_<policy>_k<kappa>.npz (every control step),
 #   - the terminal output of deploy.py is saved to flight_logs/<stamp>_console.txt,
-#   - one row is appended to flight_logs/flights.csv (policy, kappa, estimator, exit code, Track time, files).
-# Then everything in flight_logs/ (npz, console, flights.csv, notes.txt from ./note.sh) is committed to the local
-# branch flight-logs (without touching the checked-out code branch) and pushed to adr_project in the background.
+#   - one row is appended to flight_logs/flights.csv (policy, kappa, estimator, exit code, Track time, files),
+#   - a rosbag of all ROS topics is recorded to flight_logs/bags/<stamp>/ (from 1.5 s before take-off until
+#     deploy.py ends; needs ros2 on PATH = inside 'pixi shell -e deploy'; FLY_BAG=0 disables it).
+# Then everything in flight_logs/ (npz, console, flights.csv, bags, notes.txt from ./note.sh) is committed to the
+# local branch flight-logs (without touching the checked-out code branch) and pushed to adr_project in the
+# background -- after every flight. Files > 95 MB (GitHub limit) stay local; bags are split at 50 MB.
 # Env: FLY_REMOTE (default: adr_project on GitHub, no matter which repo was cloned),
 #      FLY_CONFIG (default level2.toml), FLY_NO_PUSH=1 (commit only),
 #      FLY_ESTIMATOR (written to flights.csv, default ukf = the estimator required for deployment),
@@ -42,6 +45,53 @@ else
     CMD=(pixi run -e deploy python scripts/deploy.py --config "$CONFIG" "$@")
 fi
 shopt -s nullglob
+
+# ---- per-flight rosbag (all topics, mcap + zstd, split into 50 MB files so every file can be uploaded) -----
+# Runs in its own process group (set -m): Ctrl+C in the terminal stops the drone, not the recording; the
+# recording is stopped cleanly (SIGINT) after deploy.py has ended. Any failure here only prints a warning.
+BAGPID=""
+BAGDIR=""
+bag_start() {
+    [ "${FLY_BAG:-1}" = "0" ] && return 0
+    local ros2=${FLY_ROS2:-ros2}
+    if ! command -v "$ros2" >/dev/null 2>&1; then
+        echo "[fly] WARNING: ros2 not found (run inside 'pixi shell -e deploy') -> no rosbag for this flight"
+        return 0
+    fi
+    mkdir -p flight_logs/bags
+    BAGDIR=flight_logs/bags/${STAMP}
+    local out=flight_logs/bags/${STAMP}_record.txt
+    local try
+    for try in compressed plain; do
+        rm -rf "$BAGDIR"
+        set -m
+        if [ $try = compressed ]; then
+            "$ros2" bag record -a -o "$BAGDIR" -s mcap --storage-preset-profile zstd_fast -b 50000000 >> "$out" 2>&1 < /dev/null &
+        else
+            "$ros2" bag record -a -o "$BAGDIR" -b 50000000 >> "$out" 2>&1 < /dev/null &
+        fi
+        BAGPID=$!
+        set +m
+        sleep 1.5   # topic discovery before take-off
+        kill -0 "$BAGPID" 2>/dev/null && { echo "[fly] rosbag recording ($try) -> $BAGDIR"; return 0; }
+    done
+    echo "[fly] WARNING: rosbag did not start (see $out) -- flying without it"
+    BAGPID=""
+}
+bag_stop() {
+    [ -z "$BAGPID" ] && return 0
+    local i sig
+    for sig in INT TERM KILL; do
+        kill -$sig "$BAGPID" 2>/dev/null || break
+        for i in $(seq 40); do kill -0 "$BAGPID" 2>/dev/null || break; sleep 0.25; done
+        kill -0 "$BAGPID" 2>/dev/null || break
+        echo "[fly] rosbag did not stop on SIG$sig"
+    done
+    wait "$BAGPID" 2>/dev/null
+    echo "[fly] rosbag saved: $BAGDIR ($(du -sh "$BAGDIR" 2>/dev/null | cut -f1))"
+    BAGPID=""
+}
+
 if [ "${FLY_DEPLOY_CMD:-}" = "true" ]; then
     echo "[fly] upload only (no flight)"
 else
@@ -54,11 +104,13 @@ else
     CONSOLE=flight_logs/${STAMP}_console.txt
     before=$(printf '%s\n' flight_logs/*.npz | sort)
     echo "[fly] policy=$POLICY  kappa=$KAPPA  estimator=$ESTIMATOR"
+    bag_start
     trap 'echo "[fly] Ctrl+C -> saving log"' INT   # a handler (not ignore), so deploy.py still gets Ctrl+C
     # Terminal output is shown as usual and also saved (tee -i ignores Ctrl+C, so the end is still captured).
     PYTHONUNBUFFERED=1 "${CMD[@]}" 2>&1 | tee -i "$CONSOLE"
     rc=${PIPESTATUS[0]}
     trap - INT
+    bag_stop
     result=$(grep -oE "Track time: [0-9.]+ ?s|Task not completed" "$CONSOLE" | tail -1)
     [ -z "$result" ] && result="no result (Ctrl+C or error)"
     newnpz=$(comm -13 <(echo "$before") <(printf '%s\n' flight_logs/*.npz | sort) | xargs -r -n1 basename | tr '\n' ' ')
@@ -77,7 +129,11 @@ if ! git rev-parse -q --verify "refs/heads/$BRANCH" >/dev/null; then
 fi
 parent=$(git rev-parse -q --verify "refs/heads/$BRANCH" || true)
 if [ -n "$parent" ]; then git read-tree "$parent"; else git read-tree --empty; fi
-git add -f flight_logs
+# Everything below the GitHub file limit is uploaded; larger files (should not happen, bags are split) stay local.
+MAXKB=$(( ${FLY_MAX_FILE_MB:-95} * 1024 ))
+big=$(find flight_logs -type f -size +${MAXKB}k)
+[ -n "$big" ] && echo "[fly] WARNING: too large for GitHub, kept locally only: $big"
+find flight_logs -type f -size -${MAXKB}k -print0 | xargs -0 -r git add -f --
 tree=$(git write-tree)
 if [ -n "$parent" ] && [ "$tree" = "$(git rev-parse "$parent^{tree}")" ]; then
     echo "[fly] no new log"

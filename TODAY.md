@@ -38,9 +38,11 @@
 
 ## 3b. 记录（全部自动，除了备注）
 
-- 终端4 整场录 rosbag：`cd` 到 fork 的目录 → `./bag.sh`（终端1、2 起来之后、第一圈之前开；最后一圈后 Ctrl+C 停止录制，
-  不影响飞机）。`bags/` 只存本地、不上传，提醒用户最后用 U 盘拷走。`./bag.sh` 如果报错，不影响飞行，把错误告诉用户即可。
-- `./fly.sh` 每圈自动保存：`.npz`（每步数据）、`<时间>_console.txt`（终端输出）、`flights.csv`（每圈一行汇总），并上传。
+- `./fly.sh` 每圈自动保存并在飞完后上传：`.npz`（每步数据）、`<时间>_console.txt`（终端输出）、`flights.csv`（每圈汇总）、
+  **rosbag**（`flight_logs/bags/<时间>/`，全部 ROS 话题，起飞前 1.5 s 开始录）。不需要终端4。
+- **第一圈飞完检查 rosbag 真的录到了**：`ls flight_logs/bags/` 有新目录，`cat flight_logs/bags/*_record.txt` 没有报错。
+  如果 `fly.sh` 打印 `ros2 not found` = 终端3 不在 `pixi shell -e deploy` 里。bag 出问题不影响飞行，告诉用户即可。
+- 上传只去 `adr_project` 的 `flight-logs` 分支（不是 fork）。
 - **每圈飞完问用户一句**：电池怎样、发生了什么，然后给他一条短命令，例如 `./note.sh 电池红闪 正常完成`。
   备注会跟下一圈一起上传；最后一圈之后用 `./fly.sh upload` 再传一次。
 
