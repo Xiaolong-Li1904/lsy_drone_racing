@@ -8,6 +8,8 @@
 # Per flight (also after Ctrl+C):
 #   - the controller writes flight_logs/<stamp>_<policy>_k<kappa>.npz (every control step),
 #   - the terminal output of deploy.py is saved to flight_logs/<stamp>_console.txt,
+#   - onboard Crazyflie log (battery voltage, thrust, motor PWM, 50 Hz) -> flight_logs/<stamp>_cf.npz
+#     (scripts/deploy_cflog.py = deploy.py + logging; FLY_CFLOG=0 -> plain deploy.py),
 #   - one row is appended to flight_logs/flights.csv (policy, kappa, estimator, exit code, Track time, files),
 #   - a rosbag of all ROS topics is recorded to flight_logs/bags/<stamp>/ (from 1.5 s before take-off until
 #     deploy.py ends; needs ros2 on PATH = inside 'pixi shell -e deploy'; FLY_BAG=0 disables it).
@@ -37,12 +39,14 @@ if [ -f "$PUSHLOG" ] && grep -qiE "error|fatal|rejected" "$PUSHLOG"; then
 fi
 
 # ---- fly -------------------------------------------------------------------------------------------
+DEPLOY=scripts/deploy_cflog.py   # deploy.py + onboard battery/motor log
+[ "${FLY_CFLOG:-1}" = "0" ] && DEPLOY=scripts/deploy.py
 if [ -n "${FLY_DEPLOY_CMD:-}" ]; then
     CMD=($FLY_DEPLOY_CMD)
 elif [ "${PIXI_ENVIRONMENT_NAME:-}" = "deploy" ]; then
-    CMD=(python scripts/deploy.py --config "$CONFIG" "$@")
+    CMD=(python $DEPLOY --config "$CONFIG" "$@")
 else
-    CMD=(pixi run -e deploy python scripts/deploy.py --config "$CONFIG" "$@")
+    CMD=(pixi run -e deploy python $DEPLOY --config "$CONFIG" "$@")
 fi
 shopt -s nullglob
 
@@ -102,6 +106,7 @@ else
     ESTIMATOR=${FLY_ESTIMATOR:-ukf}
     echo "[fly] policy=$POLICY  kappa=$KAPPA  estimator=$ESTIMATOR"
     STAMP=$(date +%Y%m%d_%H%M%S)
+    export FLY_STAMP=$STAMP   # name of the onboard log flight_logs/<stamp>_cf.npz
     CONSOLE=flight_logs/${STAMP}_console.txt
     before=$(printf '%s\n' flight_logs/*.npz | sort)
     bag_start
