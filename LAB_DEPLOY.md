@@ -164,7 +164,7 @@ echo 0.3 > kappa.txt && ./fly.sh
   - `flight_logs/<日期>_<时间>_console.txt`：这一圈终端的全部输出（含 `Track time` / `Task not completed` / 警告）
   - `flight_logs/flights.csv`：每圈一行（时间、网络、kappa、估计器、退出码、结果、对应文件）。估计器列默认写 `ukf`。
 - `./fly.sh` 还会用 `scripts/deploy_cflog.py`（= 官方 deploy.py + 记录，不改官方文件）记录飞机内部数据：
-  - `flight_logs/<时间>_<飞机>_cf.npz`：从连接到断开全程，50 Hz：电池电压、推力指令、4 个电机 PWM（补偿前/后）、
+  - `flight_logs/<时间>_<飞机>_cf.npz`：从连接到断开全程，50 Hz：电池电压、推力指令、4 个电机 PWM（补偿前/后）和实测转速（无刷电调回传）、
     IMU（加速度计、陀螺仪）、机载姿态估计和设定值、Mellinger 控制器内部量、机载状态估计；10 Hz：系统状态、无线电信号；
     还有固件版本和**全部固件参数**。
   - `flight_logs/<时间>_meta.json`：代码版本（git 提交、未提交的改动、策略和配置的 sha256）、全部 `ADR_*`/`FLY_*` 变量、

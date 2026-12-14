@@ -13,8 +13,8 @@ flight_logs/<stamp>_<drone>_cf.npz   onboard log, streamed from connect until cl
     firmware (version, device, protocol, uri, drone), params (JSON: every firmware parameter and its value
     at connect), log_toc (JSON: every log variable of the firmware and its type)
     Groups (rate adjustable, see GROUPS / PRESETS): power (battery pm.*, supervisor, thrust command),
-    motors (PWM after / before battery compensation), imu (acc, gyro), attitude (estimate stabilizer.* and
-    setpoint ctrltarget.*), ctrl (Mellinger internals ctrlMel.*), estimate (onboard stateEstimate.*),
+    motors (PWM after / before battery compensation, measured RPM via bidirectional DSHOT), imu (acc, gyro),
+    attitude (estimate stabilizer.* and setpoint ctrltarget.*), ctrl (Mellinger internals ctrlMel.*), estimate (onboard stateEstimate.*),
     system (sys flags, radio link).
     Rates: FLY_CFLOG = full (default: all 50 Hz, system 10 Hz) | lite (ctrl + estimate 10 Hz) |
     min (power + motors only) | 0 (plain deploy.py, set in fly.sh); then per group in Hz, 0 = off:
@@ -56,7 +56,8 @@ BLOCK_BYTES = 26  # payload limit of one log block (CRTP packet)
 _m = ("m1", "m2", "m3", "m4")
 GROUPS = {  # name -> variables; variables missing in the firmware are skipped
     "power": ["pm.vbat", "pm.vbatMV", "pm.batteryLevel", "pm.state", "supervisor.info", "stabilizer.thrust"],
-    "motors": [f"motor.{m}" for m in _m] + [f"motor.{m}req" for m in _m] + [f"pwm.{m}_pwm" for m in _m],
+    "motors": [f"motor.{m}" for m in _m] + [f"motor.{m}req" for m in _m] + [f"pwm.{m}_pwm" for m in _m]
+              + [f"motor.{m}_rpm" for m in _m],  # measured RPM (bidirectional DSHOT, brushless)
     "imu": ["acc.x", "acc.y", "acc.z", "gyro.x", "gyro.y", "gyro.z"],
     "attitude": ["stabilizer.roll", "stabilizer.pitch", "stabilizer.yaw",
                  "ctrltarget.roll", "ctrltarget.pitch", "ctrltarget.yaw"],
@@ -131,7 +132,8 @@ def _sha(path):
 
 def _git(*args):
     try:
-        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=10).stdout
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=10).stdout or ""
     except Exception as exc:
         return f"<{exc!r}>"
 
