@@ -226,3 +226,47 @@ pixi run python -W ignore scripts/sim.py --config level2.toml --render True --n_
 ```
 
 仿真用时按“步数 ÷ 50 Hz”，也停在最后一个门。真机部署（`-e deploy`）只能在 Linux 上。
+
+## 9. 系统辨识飞行（推力上限、推力-电压、响应、延迟）
+
+一趟约 100 s，在场地内起飞点上方飞，不过门。和比赛网络走同一条指令链（姿态模式 → force2pwm → 固件电池补偿 → 电机），
+所以测到的就是网络实际能拿到的推力。**和平常一样由人按回车起飞，Ctrl+C 急停。**
+
+```bash
+export FLY_BAT=3                                  # 电池编号（必填，推力-电压关系要靠它）
+./fly.sh --controller sysid_controller.py         # 默认全部模块 A,B,C,D,E,F,G,H,I,A
+```
+
+| 模块 | 内容 | 看什么 |
+|---|---|---|
+| A | 0.9 m 悬停 5 s（开头结尾各一次） | 悬停推力、悬停电压、前后漂移 |
+| B | 推力阶梯 0.5…1.0 × 最大，每级 0.25 s | 指令 → 实际推力曲线、上限 |
+| C | 悬停中突然满推力 0.15/0.25/0.30 s | 电压跌落、电机上升时间 |
+| D | 1.1 m 附近满/最小推力 bang-bang 3 s | 持续大负载下电压 |
+| E | 推力切到最小 0.15/0.25 s | 电机下降时间 |
+| F | 从 1.6 m 自由下落 0.20/0.27/0.33 s 再满推力刹车 | 比赛里的失败场景：真实上限能否刹住 |
+| G | 朝最空的方向 30°/45° 倾斜满推力 0.2 s（空间不够自动跳过） | 倾斜时推力余量 |
+| H | 横滚/俯仰 ±10°/±20°、偏航 ±30° 阶跃 | 姿态环、惯量 |
+| I | 5 次 ±6° 0.08 s 横滚脉冲 | 端到端延迟 |
+
+每个模块逐级加码，上一级离安全边界太近就不再加码。每一步都检查：0.30 m < z < 1.85 m、离测试点水平距离、
+倾角 < 55°、下降速度 < 3.2 m/s、离门/障碍物/场地边界距离；任何一项越界 → 停止该模块、回测试点悬停、
+做最后一次 A、结束（deploy 照常回起点降落）。
+
+环境变量：
+- `ADR_SYSID_MODULES="A,B,C,A"`：只飞部分模块（例如先飞一趟温和的，再飞 F/G）
+- `ADR_SYSID_XY="-1.5,0.75"`：测试点（默认起飞点正上方）
+- `ADR_SYSID_THRUST_MAX_FRAC=0.9`：所有开环推力封顶（第一趟不放心可以先 0.9）
+
+建议顺序：满电先飞 `A,B,C,A`（看推力上限）→ 全套 → 同一块电池接着再飞全套直到低电（推力-电压关系）。
+cf1、cf2 各至少一趟。
+
+记录：`flight_logs/<stamp>_sysid.npz`（每步位置/速度/姿态/指令/阶段）+ 机载记录 `<stamp>_<drone>_cf.npz`
+（电压、PWM、RPM 等），和平时一样自动上传。分析：
+
+```bash
+python scripts/analyze_sysid.py flight_logs/<stamp>_sysid.npz            # 自动找同一 stamp 的机载记录
+python scripts/analyze_sysid.py <real>_sysid.npz --sim <sim>_sysid.npz   # 和仿真对比
+```
+
+仿真里先试（Windows 也行，不渲染）：`pixi run python scripts/sysid_sim.py --thrust-scale 0.86 --delay 1`
