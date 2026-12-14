@@ -8,8 +8,11 @@
 # Per flight (also after Ctrl+C):
 #   - the controller writes flight_logs/<stamp>_<policy>_k<kappa>.npz (every control step),
 #   - the terminal output of deploy.py is saved to flight_logs/<stamp>_console.txt,
-#   - onboard Crazyflie log (battery voltage, thrust, motor PWM, 50 Hz) -> flight_logs/<stamp>_cf.npz
-#     (scripts/deploy_cflog.py = deploy.py + logging; FLY_CFLOG=0 -> plain deploy.py),
+#   - scripts/deploy_cflog.py (= deploy.py + recording; FLY_CFLOG=0 -> plain deploy.py, FLY_CFLOG=min -> less):
+#     flight_logs/<stamp>_<drone>_cf.npz onboard log (battery, motors, IMU, attitude, controller, estimate,
+#     firmware + all params), <stamp>_meta.json (git commit, settings, measured + nominal track, drone, battery),
+#     <stamp>_git.diff (uncommitted code changes),
+#   - battery number: export FLY_BAT=3 once after every battery swap (written to flights.csv and meta.json),
 #   - one row is appended to flight_logs/flights.csv (policy, kappa, estimator, exit code, Track time, files),
 #   - a rosbag of all ROS topics is recorded to flight_logs/bags/<stamp>/ (from 1.5 s before take-off until
 #     deploy.py ends; needs ros2 on PATH = inside 'pixi shell -e deploy'; FLY_BAG=0 disables it).
@@ -104,7 +107,9 @@ else
     KAPPA=$(cat "${ADR_KAPPA_FILE:-/nonexistent}" 2>/dev/null || echo "${ADR_KAPPA:-0}")
     KAPPA=$(echo $KAPPA)   # strip whitespace / newline
     ESTIMATOR=${FLY_ESTIMATOR:-ukf}
-    echo "[fly] policy=$POLICY  kappa=$KAPPA  estimator=$ESTIMATOR"
+    BAT=${FLY_BAT:-unknown}
+    echo "[fly] policy=$POLICY  kappa=$KAPPA  estimator=$ESTIMATOR  battery=$BAT"
+    [ "$BAT" = unknown ] && echo "[fly] tip: after a battery swap type  export FLY_BAT=<battery number>"
     STAMP=$(date +%Y%m%d_%H%M%S)
     export FLY_STAMP=$STAMP   # name of the onboard log flight_logs/<stamp>_cf.npz
     CONSOLE=flight_logs/${STAMP}_console.txt
@@ -119,8 +124,10 @@ else
     result=$(grep -oE "Track time: [0-9.]+ ?s|Task not completed" "$CONSOLE" | tail -1)
     [ -z "$result" ] && result="no result (Ctrl+C or error)"
     newnpz=$(comm -13 <(echo "$before") <(printf '%s\n' flight_logs/*.npz | sort) | xargs -r -n1 basename | tr '\n' ' ')
-    [ -f flight_logs/flights.csv ] || echo "fly_start,policy,kappa,estimator,exit_code,result,npz,console" > flight_logs/flights.csv
-    echo "$STAMP,$POLICY,$KAPPA,$ESTIMATOR,$rc,$result,${newnpz% },$(basename "$CONSOLE")" >> flight_logs/flights.csv
+    [ -f flight_logs/flights.csv ] || echo "fly_start,policy,kappa,estimator,exit_code,result,npz,console,drone,battery" > flight_logs/flights.csv
+    head -1 flight_logs/flights.csv | grep -q ",drone,battery" || sed -i '1s/$/,drone,battery/' flight_logs/flights.csv
+    DRONE=$(grep -o '"drone": "[^"]*"' "flight_logs/${STAMP}_meta.json" 2>/dev/null | head -1 | cut -d'"' -f4)
+    echo "$STAMP,$POLICY,$KAPPA,$ESTIMATOR,$rc,$result,${newnpz% },$(basename "$CONSOLE"),${DRONE:-unknown},$BAT" >> flight_logs/flights.csv
     echo "[fly] result: $result  (exit code $rc)"
 fi
 

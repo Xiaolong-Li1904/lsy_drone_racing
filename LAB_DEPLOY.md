@@ -163,6 +163,19 @@ echo 0.3 > kappa.txt && ./fly.sh
 - `./fly.sh` 每圈另外自动保存：
   - `flight_logs/<日期>_<时间>_console.txt`：这一圈终端的全部输出（含 `Track time` / `Task not completed` / 警告）
   - `flight_logs/flights.csv`：每圈一行（时间、网络、kappa、估计器、退出码、结果、对应文件）。估计器列默认写 `ukf`。
+- `./fly.sh` 还会用 `scripts/deploy_cflog.py`（= 官方 deploy.py + 记录，不改官方文件）记录飞机内部数据：
+  - `flight_logs/<时间>_<飞机>_cf.npz`：从连接到断开全程，50 Hz：电池电压、推力指令、4 个电机 PWM（补偿前/后）、
+    IMU（加速度计、陀螺仪）、机载姿态估计和设定值、Mellinger 控制器内部量、机载状态估计；10 Hz：系统状态、无线电信号；
+    还有固件版本和**全部固件参数**。
+  - `flight_logs/<时间>_meta.json`：代码版本（git 提交、未提交的改动、策略和配置的 sha256）、全部 `ADR_*`/`FLY_*` 变量、
+    配置文件全文、飞机（cf1 / cf2 都行，自动识别）、电池编号、起飞时 mocap 测到的门和柱子 + 给控制器的标称位置。
+  - `flight_logs/<时间>_git.diff`：有未提交的代码改动时才有。
+  - 起飞前终端打印 `[cflog] battery at rest: 4.05 V`（低于 3.8 V 提示换电池，不拦截），
+    落地后打印电压最低值、电机饱和比例、每个日志块收到/应收的样本数（收到明显少于应收 = 无线电太忙）。
+  - 出现新的 `Controller execution time exceeded` 警告 → 下一圈 `export FLY_CFLOG=min`（只记电池和电机）；
+    `export FLY_CFLOG=0` = 完全用官方 deploy.py。
+- **换电池后输入一次** `export FLY_BAT=<电池编号>`（电池上贴号），写进 flights.csv 的 battery 列和 meta.json。
+  flights.csv 另有 drone 列（cf1 / cf2）。
 - 手动备注（电池、发生了什么）：`./note.sh 电池红闪 擦到2号门` → 追加到 `flight_logs/notes.txt`；`./note.sh` 查看全部。
 - `./fly.sh` 飞完把 `flight_logs/` 里的全部文件提交到本地 `flight-logs` 分支，并在后台推到
   **adr_project 的 `flight-logs` 分支**（固定这个仓库，不管从哪 clone 的；代码分支不受影响）。
