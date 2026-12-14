@@ -12,11 +12,13 @@ flight_logs/<stamp>_<drone>_cf.npz   onboard log, streamed from connect until cl
     blocks (JSON: [{"vars": [...], "period_ms": p}]), missing (variables not in this firmware),
     firmware (version, device, protocol, uri, drone), params (JSON: every firmware parameter and its value
     at connect), log_toc (JSON: every log variable of the firmware and its type)
-    Fast (FLY_CFLOG_MS, default 20 ms = 50 Hz): battery (pm.*), supervisor, thrust command, motor PWM
-    (after / before battery compensation), IMU (acc, gyro), attitude estimate + setpoint (stabilizer, ctrltarget),
-    Mellinger controller internals (ctrlMel), onboard state estimate.
-    Slow (FLY_CFLOG_SLOW_MS, default 100 ms): system flags, radio link, accelerations of the estimate.
-    FLY_CFLOG=min -> only battery + motors (less radio traffic).
+    Groups (rate adjustable, see GROUPS / PRESETS): power (battery pm.*, supervisor, thrust command),
+    motors (PWM after / before battery compensation), imu (acc, gyro), attitude (estimate stabilizer.* and
+    setpoint ctrltarget.*), ctrl (Mellinger internals ctrlMel.*), estimate (onboard stateEstimate.*),
+    system (sys flags, radio link).
+    Rates: FLY_CFLOG = full (default: all 50 Hz, system 10 Hz) | lite (ctrl + estimate 10 Hz) |
+    min (power + motors only) | 0 (plain deploy.py, set in fly.sh); then per group in Hz, 0 = off:
+    FLY_CFLOG_HZ="imu=100,estimate=0". Max 100 Hz, min 0.4 Hz (firmware period 10-2550 ms).
 flight_logs/<stamp>_meta.json        code version (git commit, dirty files, policy/config sha256), all
     ADR_*/FLY_* variables, command line, config file text, host, battery (FLY_BAT), drone, and at reset the track:
     measured (mocap) gate/obstacle poses, the nominal poses given to the controller, start pose, seed.
@@ -47,30 +49,47 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 LOG_DIR = ROOT / "flight_logs"
 STAMP = os.environ.get("FLY_STAMP") or time.strftime("%Y%m%d_%H%M%S")
-MODE = os.environ.get("FLY_CFLOG", "1")
-FAST_MS = int(os.environ.get("FLY_CFLOG_MS", "20"))
-SLOW_MS = int(os.environ.get("FLY_CFLOG_SLOW_MS", "100"))
 VBAT_WARN = float(os.environ.get("FLY_VBAT_WARN", "3.8"))
 PWM_SAT = 65000
 BLOCK_BYTES = 26  # payload limit of one log block (CRTP packet)
 
 _m = ("m1", "m2", "m3", "m4")
-GROUPS_MIN = [  # (period, variables); variables missing in the firmware are skipped
-    ("fast", ["pm.vbat", "pm.vbatMV", "pm.batteryLevel", "pm.state", "supervisor.info", "stabilizer.thrust"]),
-    ("fast", [f"motor.{m}" for m in _m] + [f"motor.{m}req" for m in _m]),
-]
-GROUPS_ALL = GROUPS_MIN + [
-    ("fast", [f"pwm.{m}_pwm" for m in _m]),
-    ("fast", ["acc.x", "acc.y", "acc.z", "gyro.x", "gyro.y", "gyro.z"]),
-    ("fast", ["stabilizer.roll", "stabilizer.pitch", "stabilizer.yaw",
-              "ctrltarget.roll", "ctrltarget.pitch", "ctrltarget.yaw"]),
-    ("fast", ["ctrlMel.cmd_thrust", "ctrlMel.cmd_roll", "ctrlMel.cmd_pitch", "ctrlMel.cmd_yaw",
-              "ctrlMel.r_roll", "ctrlMel.r_pitch", "ctrlMel.r_yaw", "ctrlMel.accelz"]),
-    ("fast", ["stateEstimate.x", "stateEstimate.y", "stateEstimate.z",
-              "stateEstimate.vx", "stateEstimate.vy", "stateEstimate.vz"]),
-    ("slow", ["stateEstimate.ax", "stateEstimate.ay", "stateEstimate.az", "sys.canfly", "sys.isFlying",
-              "sys.isTumbled", "radio.rssi", "radio.isConnected", "pm.chargeCurrent", "pm.extVbat"]),
-]
+GROUPS = {  # name -> variables; variables missing in the firmware are skipped
+    "power": ["pm.vbat", "pm.vbatMV", "pm.batteryLevel", "pm.state", "supervisor.info", "stabilizer.thrust"],
+    "motors": [f"motor.{m}" for m in _m] + [f"motor.{m}req" for m in _m] + [f"pwm.{m}_pwm" for m in _m],
+    "imu": ["acc.x", "acc.y", "acc.z", "gyro.x", "gyro.y", "gyro.z"],
+    "attitude": ["stabilizer.roll", "stabilizer.pitch", "stabilizer.yaw",
+                 "ctrltarget.roll", "ctrltarget.pitch", "ctrltarget.yaw"],
+    "ctrl": ["ctrlMel.cmd_thrust", "ctrlMel.cmd_roll", "ctrlMel.cmd_pitch", "ctrlMel.cmd_yaw",
+             "ctrlMel.r_roll", "ctrlMel.r_pitch", "ctrlMel.r_yaw", "ctrlMel.accelz"],
+    "estimate": ["stateEstimate.x", "stateEstimate.y", "stateEstimate.z",
+                 "stateEstimate.vx", "stateEstimate.vy", "stateEstimate.vz",
+                 "stateEstimate.ax", "stateEstimate.ay", "stateEstimate.az"],
+    "system": ["sys.canfly", "sys.isFlying", "sys.isTumbled", "radio.rssi", "radio.isConnected",
+               "pm.chargeCurrent", "pm.extVbat"],
+}
+PRESETS = {  # FLY_CFLOG -> Hz per group (0 = not logged)
+    "full": dict(power=50, motors=50, imu=50, attitude=50, ctrl=50, estimate=50, system=10),
+    "lite": dict(power=50, motors=50, imu=50, attitude=50, ctrl=10, estimate=10, system=10),
+    "min": dict(power=50, motors=50, imu=0, attitude=0, ctrl=0, estimate=0, system=0),
+}
+
+
+def rates_from_env():
+    """Hz per group: preset FLY_CFLOG (full / lite / min; 1 = full), then FLY_CFLOG_HZ="imu=100,ctrl=0" overrides."""
+    mode = os.environ.get("FLY_CFLOG", "full")
+    rates = dict(PRESETS.get("full" if mode == "1" else mode, PRESETS["full"]))
+    for item in os.environ.get("FLY_CFLOG_HZ", "").replace(" ", "").split(","):
+        if "=" in item:
+            k, v = item.split("=", 1)
+            if k in GROUPS:
+                rates[k] = float(v)
+            else:
+                print(f"[cflog] unknown group in FLY_CFLOG_HZ: {k} (groups: {', '.join(GROUPS)})", flush=True)
+    return rates
+
+
+RATES = rates_from_env()
 
 
 def _say(msg):
@@ -119,7 +138,7 @@ def _git(*args):
 
 def collect_meta(argv):
     META.update(argv=argv, host=socket.gethostname(), python=platform.python_version(),
-                start_unix_time=time.time(), battery=os.environ.get("FLY_BAT", "unknown"),
+                start_unix_time=time.time(), battery=os.environ.get("FLY_BAT", "unknown"), cflog_rates_hz=RATES,
                 env={k: v for k, v in os.environ.items() if k.startswith(("ADR_", "FLY_", "PIXI_ENV"))})
     META["git"] = dict(commit=_git("rev-parse", "HEAD").strip(), branch=_git("rev-parse", "--abbrev-ref",
                        "HEAD").strip(), status=_git("status", "--porcelain", "--untracked-files=no").splitlines())
@@ -219,11 +238,12 @@ class CfLog:
         cf = self.drone.cf
         await self._snapshot(cf)
         log = cf.log()
-        groups = GROUPS_MIN if MODE == "min" else GROUPS_ALL
         streams = []
-        for speed in ("fast", "slow"):  # all variables of one rate packed together (fewest blocks)
-            wanted = [v for sp, vs in groups if sp == speed for v in vs]
-            period = FAST_MS if speed == "fast" else SLOW_MS
+        by_period = {}  # all variables of one rate packed together (fewest blocks)
+        for g, hz in RATES.items():
+            if hz > 0:
+                by_period.setdefault(int(min(2550, max(10, round(1000 / hz)))), []).extend(GROUPS[g])
+        for period, wanted in sorted(by_period.items()):
             have = [v for v in wanted if v in self.toc]
             self.missing += [v for v in wanted if v not in self.toc]
             have.sort(key=lambda v: -_size(self.toc[v]))  # first fit decreasing
@@ -273,7 +293,9 @@ class CfLog:
             time.sleep(0.05)
         v = self._series("pm.vbat")
         _say(f"{self.info.get('drone')} {self.info.get('uri')} firmware {self.info.get('firmware')}, "
-             f"{len(self.params)} params, {len(self.blocks)} log blocks")
+             f"{len(self.params)} params, {len(self.blocks)} log blocks "
+             f"({sum(1000 / b['period_ms'] for b in self.blocks):.0f} packets/s); rates Hz: "
+             + ", ".join(f"{g}={hz:g}" for g, hz in RATES.items()))
         if len(v):
             vr = float(np.median(v))
             _say(f"battery at rest: {vr:.2f} V" + ("" if vr >= VBAT_WARN else
@@ -295,7 +317,7 @@ class CfLog:
             except RuntimeError:
                 pass
         rows = list(self.rows)
-        out = dict(blocks=json.dumps(self.blocks), missing=json.dumps(self.missing),
+        out = dict(blocks=json.dumps(self.blocks), missing=json.dumps(self.missing), rates_hz=json.dumps(RATES),
                    firmware=json.dumps(self.info, default=str), params=json.dumps(self.params, default=str),
                    log_toc=json.dumps(self.toc))
         for i, b in enumerate(self.blocks):

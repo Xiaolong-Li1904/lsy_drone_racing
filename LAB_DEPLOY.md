@@ -172,8 +172,13 @@ echo 0.3 > kappa.txt && ./fly.sh
   - `flight_logs/<时间>_git.diff`：有未提交的代码改动时才有。
   - 起飞前终端打印 `[cflog] battery at rest: 4.05 V`（低于 3.8 V 提示换电池，不拦截），
     落地后打印电压最低值、电机饱和比例、每个日志块收到/应收的样本数（收到明显少于应收 = 无线电太忙）。
-  - 出现新的 `Controller execution time exceeded` 警告 → 下一圈 `export FLY_CFLOG=min`（只记电池和电机）；
-    `export FLY_CFLOG=0` = 完全用官方 deploy.py。
+  - **记录量可调**（无线电越忙，指令越可能晚到）。档位 `export FLY_CFLOG=...`：
+    `full`（默认，约 360 包/秒）、`lite`（控制器内部量和机载估计降到 10 Hz，约 230 包/秒）、
+    `min`（只记电池和电机，约 100 包/秒）、`0`（完全用官方 deploy.py，不记机载数据）。
+    单独调某一组（Hz，0 = 不记，最高 100）：`export FLY_CFLOG_HZ="imu=100,estimate=0"`；
+    组名：power motors imu attitude ctrl estimate system。起飞前终端会打印实际的块数、包/秒和各组频率。
+  - 出现新的 `Controller execution time exceeded` 警告、或落地后“收到/应收”明显偏少 → 降一档（`lite` → `min`）。
+  - **正式计成绩的尝试建议用 `min` 或 `0`**；测试时用 `full`。
 - **换电池后输入一次** `export FLY_BAT=<电池编号>`（电池上贴号），写进 flights.csv 的 battery 列和 meta.json。
   flights.csv 另有 drone 列（cf1 / cf2）。
 - 手动备注（电池、发生了什么）：`./note.sh 电池红闪 擦到2号门` → 追加到 `flight_logs/notes.txt`；`./note.sh` 查看全部。
